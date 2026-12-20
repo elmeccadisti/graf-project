@@ -4,9 +4,8 @@ import streamlit as st
 from core.models import ScheduleResult
 from ui.helpers import menit_ke_hhmm
 
-WARNA_DITERIMA = "#2E9E5B"   # hijau
-WARNA_DITOLAK = "#E5534B"    # merah
-
+WARNA_DITERIMA = "#34B77F"   # hijau
+WARNA_DITOLAK = "#F0647E"    # merah muda
 
 def buat_figur_timeline(result: ScheduleResult) -> go.Figure | None:
     """Membuat Gantt chart dari ScheduleResult. Mengembalikan None jika data kosong."""
