@@ -1,4 +1,3 @@
-
 import json
 from pathlib import Path
 
@@ -156,174 +155,195 @@ def _muat_dataset_contoh():
 
 def render_input_panel():
     """
-    Menampilkan panel input aktivitas.
+    Menampilkan panel input aktivitas langsung di halaman utama.
 
     Returns:
         tuple[list[Activity], str]:
             Daftar aktivitas dan algoritma yang dipilih.
     """
-
     if "activities_data" not in st.session_state:
         st.session_state.activities_data = []
 
-    st.sidebar.header("Input Aktivitas")
+    col_form, col_import = st.columns([1.35, 1], gap="medium")
 
-    with st.sidebar.form("form_aktivitas", clear_on_submit=True):
-        nama = st.text_input("Nama Aktivitas")
-        waktu_mulai = st.time_input(
-            "Waktu Mulai",
-            value=pd.Timestamp("09:00").time()
-        )
-        waktu_selesai = st.time_input(
-            "Waktu Selesai",
-            value=pd.Timestamp("10:00").time()
-        )
-        bobot = st.number_input(
-            "Bobot",
-            min_value=1,
-            value=1,
-            step=1
-        )
+    # ==================================================
+    # KOLOM KIRI: INPUT AKTIVITAS
+    # ==================================================
+    with col_form:
+        with st.container(border=True):
+            st.markdown(
+                '<div class="ui-card-title">Input Aktivitas</div>',
+                unsafe_allow_html=True,
+            )
 
-        tambah = st.form_submit_button("Tambah Aktivitas")
+            with st.form("form_aktivitas", clear_on_submit=True):
+                row1_kiri, row1_kanan = st.columns([2, 1])
+                with row1_kiri:
+                    nama = st.text_input("Nama Aktivitas", placeholder="Mis. Rapat Tim")
+                with row1_kanan:
+                    bobot = st.number_input("Bobot", min_value=1, value=1, step=1)
 
-        if tambah:
-            if not nama.strip():
-                st.sidebar.error("Nama aktivitas wajib diisi.")
-            elif waktu_selesai <= waktu_mulai:
-                st.sidebar.error(
-                    "Waktu selesai harus setelah waktu mulai."
-                )
-            else:
-                st.session_state.activities_data.append({
-                    "name": nama.strip(),
-                    "start": waktu_mulai.strftime("%H:%M"),
-                    "end": waktu_selesai.strftime("%H:%M"),
-                    "weight": int(bobot),
-                })
-                st.sidebar.success("Aktivitas berhasil ditambahkan.")
+                row2_kiri, row2_kanan = st.columns(2)
+                with row2_kiri:
+                    waktu_mulai = st.time_input(
+                        "Waktu Mulai",
+                        value=pd.Timestamp("09:00").time(),
+                    )
+                with row2_kanan:
+                    waktu_selesai = st.time_input(
+                        "Waktu Selesai",
+                        value=pd.Timestamp("10:00").time(),
+                    )
 
-    st.sidebar.divider()
-    st.sidebar.subheader("Impor Dataset")
-
-    file_upload = st.sidebar.file_uploader(
-        "Upload CSV atau JSON",
-        type=["csv", "json"]
-    )
-
-    if file_upload is not None:
-        if st.sidebar.button("Impor File"):
-            try:
-                df_upload = _baca_file(file_upload)
-                aktivitas_upload = _validasi_dan_buat_aktivitas(
-                    df_upload
+                tambah = st.form_submit_button(
+                    "Tambah Aktivitas",
+                    type="primary",
+                    use_container_width=True,
                 )
 
-                st.session_state.activities_data = [
-                    {
-                        "name": a.name,
-                        "start": _format_waktu(a.start),
-                        "end": _format_waktu(a.end),
-                        "weight": a.weight,
-                    }
-                    for a in aktivitas_upload
-                ]
+                if tambah:
+                    if not nama.strip():
+                        st.error("Nama aktivitas wajib diisi.")
+                    elif waktu_selesai <= waktu_mulai:
+                        st.error("Waktu selesai harus setelah waktu mulai.")
+                    else:
+                        st.session_state.activities_data.append({
+                            "name": nama.strip(),
+                            "start": waktu_mulai.strftime("%H:%M"),
+                            "end": waktu_selesai.strftime("%H:%M"),
+                            "weight": int(bobot),
+                        })
+                        st.success("Aktivitas berhasil ditambahkan.")
 
-                st.sidebar.success("File berhasil diimpor.")
-                st.rerun()
+    # ==================================================
+    # KOLOM KANAN: IMPOR DATASET & AKSI CEPAT
+    # ==================================================
+    with col_import:
+        with st.container(border=True):
+            st.markdown(
+                '<div class="ui-card-title">Impor Dataset</div>',
+                unsafe_allow_html=True,
+            )
 
-            except Exception as error:
-                st.sidebar.error(str(error))
+            file_upload = st.file_uploader(
+                "Upload CSV atau JSON",
+                type=["csv", "json"],
+            )
 
-    kolom_tombol = st.sidebar.columns(2)
+            if file_upload is not None:
+                if st.button("Impor File", type="primary", use_container_width=True):
+                    try:
+                        df_upload = _baca_file(file_upload)
+                        aktivitas_upload = _validasi_dan_buat_aktivitas(df_upload)
 
-    with kolom_tombol[0]:
-        if st.button("Load Contoh", use_container_width=True):
-            try:
-                df_contoh = _muat_dataset_contoh()
-                aktivitas_contoh = _validasi_dan_buat_aktivitas(
-                    df_contoh
-                )
+                        st.session_state.activities_data = [
+                            {
+                                "name": a.name,
+                                "start": _format_waktu(a.start),
+                                "end": _format_waktu(a.end),
+                                "weight": a.weight,
+                            }
+                            for a in aktivitas_upload
+                        ]
 
-                st.session_state.activities_data = [
-                    {
-                        "name": a.name,
-                        "start": _format_waktu(a.start),
-                        "end": _format_waktu(a.end),
-                        "weight": a.weight,
-                    }
-                    for a in aktivitas_contoh
-                ]
+                        st.success("File berhasil diimpor.")
+                        st.rerun()
 
-                st.success("Dataset contoh berhasil dimuat.")
-                st.rerun()
+                    except Exception as error:
+                        st.error(str(error))
 
-            except Exception as error:
-                st.error(f"Gagal memuat dataset: {error}")
+            kolom_tombol = st.columns(2)
 
-    with kolom_tombol[1]:
-        if st.button("Reset", use_container_width=True):
-            st.session_state.activities_data = []
-            st.rerun()
+            with kolom_tombol[0]:
+                if st.button("Load Contoh", use_container_width=True):
+                    try:
+                        df_contoh = _muat_dataset_contoh()
+                        aktivitas_contoh = _validasi_dan_buat_aktivitas(df_contoh)
 
-    st.subheader("Tabel Aktivitas")
+                        st.session_state.activities_data = [
+                            {
+                                "name": a.name,
+                                "start": _format_waktu(a.start),
+                                "end": _format_waktu(a.end),
+                                "weight": a.weight,
+                            }
+                            for a in aktivitas_contoh
+                        ]
 
-    df_awal = pd.DataFrame(
-        st.session_state.activities_data,
-        columns=KOLOM_DATA
-    )
+                        st.success("Dataset contoh berhasil dimuat.")
+                        st.rerun()
 
-    df_edit = st.data_editor(
-        df_awal,
-        num_rows="dynamic",
-        use_container_width=True,
-        key="editor_aktivitas",
-        column_config={
-            "name": st.column_config.TextColumn(
-                "Nama Aktivitas",
-                required=True
-            ),
-            "start": st.column_config.TextColumn(
-                "Mulai (HH:MM)",
-                required=True
-            ),
-            "end": st.column_config.TextColumn(
-                "Selesai (HH:MM)",
-                required=True
-            ),
-            "weight": st.column_config.NumberColumn(
-                "Bobot",
-                min_value=1,
-                step=1,
-                required=True
-            ),
-        }
-    )
+                    except Exception as error:
+                        st.error(f"Gagal memuat dataset: {error}")
 
-    try:
-        aktivitas = _validasi_dan_buat_aktivitas(df_edit)
+            with kolom_tombol[1]:
+                if st.button("Reset", use_container_width=True):
+                    st.session_state.activities_data = []
+                    st.rerun()
 
-        st.session_state.activities_data = [
-            {
-                "name": a.name,
-                "start": _format_waktu(a.start),
-                "end": _format_waktu(a.end),
-                "weight": a.weight,
-            }
-            for a in aktivitas
-        ]
+    # ==================================================
+    # TABEL AKTIVITAS & PILIHAN ALGORITMA
+    # ==================================================
+    with st.container(border=True):
+        st.markdown(
+            '<div class="ui-card-title">Tabel Aktivitas</div>',
+            unsafe_allow_html=True,
+        )
 
-    except Exception as error:
-        st.error(f"Validasi aktivitas: {error}")
-        aktivitas = []
+        df_awal = pd.DataFrame(
+            st.session_state.activities_data,
+            columns=KOLOM_DATA,
+        )
 
-    st.divider()
+        df_edit = st.data_editor(
+            df_awal,
+            num_rows="dynamic",
+            use_container_width=True,
+            key="editor_aktivitas",
+            column_config={
+                "name": st.column_config.TextColumn(
+                    "Nama Aktivitas",
+                    required=True,
+                ),
+                "start": st.column_config.TextColumn(
+                    "Mulai (HH:MM)",
+                    required=True,
+                ),
+                "end": st.column_config.TextColumn(
+                    "Selesai (HH:MM)",
+                    required=True,
+                ),
+                "weight": st.column_config.NumberColumn(
+                    "Bobot",
+                    min_value=1,
+                    step=1,
+                    required=True,
+                ),
+            },
+        )
 
-    pilihan_label = st.selectbox(
-        "Pilih Algoritma Penjadwalan",
-        options=list(PILIHAN_ALGORITMA.keys())
-    )
+        try:
+            aktivitas = _validasi_dan_buat_aktivitas(df_edit)
 
-    pilihan_algoritma = PILIHAN_ALGORITMA[pilihan_label]
+            st.session_state.activities_data = [
+                {
+                    "name": a.name,
+                    "start": _format_waktu(a.start),
+                    "end": _format_waktu(a.end),
+                    "weight": a.weight,
+                }
+                for a in aktivitas
+            ]
+
+        except Exception as error:
+            st.error(f"Validasi aktivitas: {error}")
+            aktivitas = []
+
+        pilihan_label = st.selectbox(
+            "Pilih Algoritma Penjadwalan",
+            options=list(PILIHAN_ALGORITMA.keys()),
+        )
+
+        pilihan_algoritma = PILIHAN_ALGORITMA[pilihan_label]
 
     return aktivitas, pilihan_algoritma

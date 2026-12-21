@@ -12,7 +12,7 @@ from ui.timeline import render_timeline
 from ui.explanation_panel import render_explanation_panel
 from ui.stats_panel import render_stats_panel
 from ui.comparison_panel import render_algorithm_comparison
-
+from ui.styling import inject_css, render_hero_banner
 
 @dataclass
 class Activity:
@@ -71,35 +71,27 @@ shortest_duration = ScheduleResult(
 )
 
 st.set_page_config(page_title="Schedulify — Dashboard Penjadwalan", page_icon="🗓️", layout="wide")
-st.markdown(
-    """
-    <style>
-    .block-container {padding-top: 2rem; padding-bottom: 3rem;}
-    h1, h2, h3 {color: #30283A;}
-    div[data-testid="stMetric"] {
-        background: #FFFFFF; padding: 16px; border-radius: 16px;
-        border: 1px solid #EEE4F5;
-    }
-    div[data-testid="stExpander"] {
-        background: #FFFFFF; border: 1px solid #EEE4F5; border-radius: 12px;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
+inject_css()
+render_hero_banner(
+    "Dashboard Penjadwalan Kegiatan",
+    "Greedy Earliest Finish Time dan algoritma pembanding",
 )
-
-st.title("Schedulify.")
-st.caption("Smart Activity Scheduler · Dashboard Penjadwalan Greedy")
-st.markdown("### Dashboard")
-st.write("Visualisasi hasil penjadwalan aktivitas dengan gaya pastel lavender.")
 
 tab_dashboard, tab_comparison = st.tabs(["📅 Dashboard", "📊 Perbandingan Algoritma"])
 with tab_dashboard:
-    render_stats_panel(eft)
-    st.divider()
-    render_timeline(eft)
-    st.divider()
+    col_timeline, col_stats = st.columns([1.45, 1])
+
+    with col_timeline:
+        st.markdown('<div class="ui-card-title">Timeline</div>', unsafe_allow_html=True)
+        render_timeline(eft)
+
+    with col_stats:
+        st.markdown('<div class="ui-card-title">Statistik</div>', unsafe_allow_html=True)
+        render_stats_panel(eft, wide=False)
+
+    st.markdown('<div class="ui-card-title">Alasan per langkah</div>', unsafe_allow_html=True)
     render_explanation_panel(eft)
+
 
 with tab_comparison:
     render_algorithm_comparison({
