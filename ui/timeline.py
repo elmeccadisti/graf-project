@@ -4,8 +4,11 @@ import streamlit as st
 from core.models import ScheduleResult
 from ui.helpers import menit_ke_hhmm
 
-WARNA_DITERIMA = "#34B77F"   # hijau
-WARNA_DITOLAK = "#F0647E"    # merah muda
+WARNA_DITERIMA = "#5CD6C0"       # aqua mint Habitz
+WARNA_DITERIMA_TEKS = "#124E44"
+WARNA_DITOLAK = "#FFA6C1"        # bubblegum pink Habitz
+WARNA_DITOLAK_TEKS = "#6E1D39"
+
 
 def buat_figur_timeline(result: ScheduleResult) -> go.Figure | None:
     """Membuat Gantt chart dari ScheduleResult. Mengembalikan None jika data kosong."""
@@ -23,7 +26,6 @@ def buat_figur_timeline(result: ScheduleResult) -> go.Figure | None:
             return "Ditolak"
         return a.name
 
-    # Urutan baris di sumbu Y
     if mode_ruangan:
         nomor = sorted({result.rooms[a.name] for a, _ in semua if a.name in result.rooms})
         urutan_baris = [f"Ruang {n}" for n in nomor]
@@ -33,13 +35,19 @@ def buat_figur_timeline(result: ScheduleResult) -> go.Figure | None:
         urutan_baris = [a.name for a, _ in semua]
 
     fig = go.Figure()
-    for diterima, nama_status, warna in [
-        (True, "Diterima", WARNA_DITERIMA),
-        (False, "Ditolak", WARNA_DITOLAK),
+    for diterima, nama_status, warna, warna_teks, border in [
+        (True, "Diterima", WARNA_DITERIMA, WARNA_DITERIMA_TEKS, "#38BEA7"),
+        (False, "Ditolak", WARNA_DITOLAK, WARNA_DITOLAK_TEKS, "#F285A8"),
     ]:
         items = [a for a, ok in semua if ok == diterima]
         if not items:
             continue
+
+        if mode_ruangan:
+            label_bar = [f"{a.name} ({menit_ke_hhmm(a.start)}–{menit_ke_hhmm(a.end)})" for a in items]
+        else:
+            label_bar = [f"{menit_ke_hhmm(a.start)} – {menit_ke_hhmm(a.end)}" for a in items]
+
         fig.add_trace(
             go.Bar(
                 orientation="h",
@@ -47,10 +55,12 @@ def buat_figur_timeline(result: ScheduleResult) -> go.Figure | None:
                 x=[a.duration for a in items],
                 base=[a.start for a in items],
                 name=nama_status,
-                marker=dict(color=warna, line=dict(color="white", width=1)),
-                text=[a.name for a in items] if mode_ruangan else None,
+                width=0.62,
+                marker=dict(color=warna, line=dict(color=border, width=1.2)),
+                text=label_bar,
                 textposition="inside",
                 insidetextanchor="middle",
+                textfont=dict(color=warna_teks, size=11, family="Nunito, sans-serif"),
                 customdata=[
                     [a.name, menit_ke_hhmm(a.start), menit_ke_hhmm(a.end), a.duration]
                     for a in items
@@ -64,38 +74,56 @@ def buat_figur_timeline(result: ScheduleResult) -> go.Figure | None:
             )
         )
 
-    # Sumbu X: menit -> label HH:MM
+    # Membulatkan ujung batang (aman untuk Plotly versi lama)
+    try:
+        fig.update_traces(marker_cornerradius=10)
+    except Exception:
+        pass
+
     awal = min(a.start for a, _ in semua)
     akhir = max(a.end for a, _ in semua)
     langkah = 60 if (akhir - awal) > 480 else 30
     batas_kiri = (awal // langkah) * langkah
-    batas_kanan = -(-akhir // langkah) * langkah   # pembulatan ke atas
+    batas_kanan = -(-akhir // langkah) * langkah
     tick_menit = list(range(batas_kiri, batas_kanan + 1, langkah))
 
     fig.update_layout(
         barmode="overlay",
-        height=max(260, 90 + 42 * len(urutan_baris)),
-        margin=dict(l=10, r=10, t=30, b=10),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Nunito, sans-serif", color="#1E1B2E"),
+        height=max(280, 95 + 46 * len(urutan_baris)),
+        margin=dict(l=8, r=12, t=34, b=16),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.03,
+            xanchor="right",
+            x=1,
+            bgcolor="rgba(255,255,255,0.65)",
+        ),
         xaxis=dict(
             range=[batas_kiri, batas_kanan],
             tickvals=tick_menit,
             ticktext=[menit_ke_hhmm(m) for m in tick_menit],
             title="Waktu",
             showgrid=True,
+            gridcolor="rgba(111, 98, 246, 0.10)",
+            zeroline=False,
         ),
         yaxis=dict(
             categoryorder="array",
             categoryarray=urutan_baris,
-            autorange="reversed",   # kegiatan pertama di atas
+            autorange="reversed",
             title="",
+            showgrid=False,
         ),
     )
     return fig
 
 
 def render_timeline(result: ScheduleResult) -> None:
-    """Dipanggil Anggota 2 dari app.py."""
+    """Dipanggil dari app.py."""
     fig = buat_figur_timeline(result)
     if fig is None:
         st.info("Belum ada data. Klik **Load Contoh Data** untuk mencoba.")
