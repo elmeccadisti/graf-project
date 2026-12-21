@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 
@@ -19,14 +18,13 @@ from ui.styling import inject_css, render_hero_banner
 
 # ==================================================
 # 1. KONFIGURASI HALAMAN
-# Harus menjadi perintah Streamlit pertama.
 # ==================================================
 
 st.set_page_config(
     page_title="Schedulify - Dashboard Penjadwalan",
     page_icon="📅",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 
@@ -39,11 +37,6 @@ inject_css()
 render_hero_banner(
     title="Dashboard Penjadwalan Kegiatan",
     subtitle="Greedy Algorithm dan Teori Graf",
-)
-
-st.caption(
-    "Schedulify — Dashboard Penjadwalan Kegiatan "
-    "menggunakan Algoritma Greedy dan Teori Graf."
 )
 
 
@@ -61,7 +54,7 @@ ALGORITMA = {
 
 
 # ==================================================
-# 4. INPUT KEGIATAN
+# 4. INPUT KEGIATAN (satu halaman utama)
 # ==================================================
 
 aktivitas, pilihan_algoritma = render_input_panel()
@@ -72,11 +65,9 @@ aktivitas, pilihan_algoritma = render_input_panel()
 # ==================================================
 
 if not aktivitas:
-    st.divider()
-
     st.info(
         "Belum ada kegiatan untuk dijadwalkan. "
-        "Tambahkan kegiatan melalui sidebar atau klik Load Contoh."
+        "Tambahkan kegiatan pada form di atas atau klik **Load Contoh**."
     )
 
 else:
@@ -87,8 +78,6 @@ else:
         else:
             hasil = ALGORITMA[pilihan_algoritma](aktivitas)
 
-            st.divider()
-
             tab_dashboard, tab_perbandingan = st.tabs(
                 ["Dashboard", "Perbandingan Algoritma"]
             )
@@ -98,31 +87,36 @@ else:
             # ======================================
 
             with tab_dashboard:
-                st.subheader("Hasil Penjadwalan")
+                st.caption(f"Algoritma aktif: **{hasil.algorithm}**")
 
-                st.write(f"**Algoritma:** {hasil.algorithm}")
+                col_timeline, col_stats = st.columns([1.45, 1], gap="medium")
 
-                # Statistik
-                st.markdown("### Ringkasan Statistik")
-                render_stats(hasil)
+                with col_timeline:
+                    st.markdown(
+                        '<div class="ui-card-title">Timeline</div>',
+                        unsafe_allow_html=True,
+                    )
+                    render_timeline(hasil)
 
-                st.divider()
+                with col_stats:
+                    st.markdown(
+                        '<div class="ui-card-title">Statistik</div>',
+                        unsafe_allow_html=True,
+                    )
+                    render_stats(hasil, wide=False)
 
-                # Timeline
-                st.markdown("### Visualisasi Jadwal")
-                render_timeline(hasil)
-
-                st.divider()
-
-                # Penjelasan algoritma
-                st.markdown("### Penjelasan Langkah Algoritma")
+                st.markdown(
+                    '<div class="ui-card-title">Alasan per langkah</div>',
+                    unsafe_allow_html=True,
+                )
                 render_explanation(hasil)
 
                 # Pembagian ruangan
                 if hasil.rooms:
-                    st.divider()
-                    st.markdown("### Pembagian Ruangan")
-
+                    st.markdown(
+                        '<div class="ui-card-title" style="margin-top:1rem;">Pembagian Ruangan</div>',
+                        unsafe_allow_html=True,
+                    )
                     data_ruangan = pd.DataFrame([
                         {
                             "Nama Kegiatan": nama,
@@ -130,7 +124,6 @@ else:
                         }
                         for nama, nomor in hasil.rooms.items()
                     ])
-
                     st.dataframe(
                         data_ruangan,
                         use_container_width=True,
@@ -143,7 +136,6 @@ else:
 
             with tab_perbandingan:
                 st.subheader("Perbandingan Algoritma")
-
                 st.write(
                     "Bandingkan jumlah kegiatan yang berhasil "
                     "dijadwalkan oleh setiap algoritma."
@@ -158,43 +150,32 @@ else:
                 }
 
                 data_perbandingan = []
-
                 for nama, hasil_algoritma in hasil_perbandingan.items():
                     jumlah_ruangan = (
                         len(set(hasil_algoritma.rooms.values()))
                         if hasil_algoritma.rooms
                         else 1
                     )
-
                     data_perbandingan.append({
                         "Algoritma": nama,
-                        "Kegiatan Diterima": len(
-                            hasil_algoritma.accepted
-                        ),
-                        "Kegiatan Ditolak": len(
-                            hasil_algoritma.rejected
-                        ),
+                        "Kegiatan Diterima": len(hasil_algoritma.accepted),
+                        "Kegiatan Ditolak": len(hasil_algoritma.rejected),
                         "Jumlah Ruangan": jumlah_ruangan,
                     })
 
                 df_perbandingan = pd.DataFrame(data_perbandingan)
 
                 st.markdown("#### Tabel Perbandingan")
-
                 st.dataframe(
                     df_perbandingan,
                     use_container_width=True,
                     hide_index=True,
                 )
 
-                st.markdown(
-                    "#### Grafik Jumlah Kegiatan Diterima"
-                )
-
+                st.markdown("#### Grafik Jumlah Kegiatan Diterima")
                 grafik = df_perbandingan.set_index("Algoritma")[
                     ["Kegiatan Diterima"]
                 ]
-
                 st.bar_chart(grafik)
 
                 st.caption(
@@ -208,14 +189,10 @@ else:
                 )
 
     except ValueError as error:
-        st.error(
-            f"Terjadi kesalahan pada data kegiatan: {error}"
-        )
+        st.error(f"Terjadi kesalahan pada data kegiatan: {error}")
 
     except Exception as error:
-        st.error(
-            f"Terjadi kesalahan saat menjalankan aplikasi: {error}"
-        )
+        st.error(f"Terjadi kesalahan saat menjalankan aplikasi: {error}")
         st.exception(error)
 
 
