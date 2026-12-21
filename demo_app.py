@@ -79,11 +79,19 @@ render_hero_banner(
 
 tab_dashboard, tab_comparison = st.tabs(["📅 Dashboard", "📊 Perbandingan Algoritma"])
 with tab_dashboard:
-    render_stats_panel(eft)
-    st.divider()
-    render_timeline(eft)
-    st.divider()
+    col_timeline, col_stats = st.columns([1.45, 1])
+
+    with col_timeline:
+        st.markdown('<div class="ui-card-title">Timeline</div>', unsafe_allow_html=True)
+        render_timeline(eft)
+
+    with col_stats:
+        st.markdown('<div class="ui-card-title">Statistik</div>', unsafe_allow_html=True)
+        render_stats_panel(eft, wide=False)
+
+    st.markdown('<div class="ui-card-title">Alasan per langkah</div>', unsafe_allow_html=True)
     render_explanation_panel(eft)
+
 
 with tab_comparison:
     render_algorithm_comparison({
