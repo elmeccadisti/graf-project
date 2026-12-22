@@ -110,7 +110,6 @@ hari_ini = date.today()
 nama_hari = HARI[hari_ini.weekday()]
 selesai = sum(t.get("status") == "Selesai" for t in data["tugas"])
 
-
 # ==================================================
 # 4. PILIH KATEGORI SEBELUM MENGISI
 # ==================================================
