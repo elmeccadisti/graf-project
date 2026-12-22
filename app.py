@@ -50,7 +50,6 @@ MENU = [
     "Penjadwalan Greedy",
     "Dashboard Akademik",
     "Kelola Kuliah",
-    "Kalender",
 ]
 
 
@@ -59,8 +58,12 @@ def _pindah(nama):
 
 
 st.session_state.setdefault("halaman", "Dashboard Akademik")
-merek, *tombol = st.columns([1.2, 1, 1, 0.8, 0.7])
-merek.markdown("### 📅 SCHEDULIFY")
+merek, *tombol = st.columns([1.5, 1, 1, 0.8])
+merek.markdown(
+    '<div style="font-size:2.1rem;font-weight:900;color:#5B4BD6;'
+    'line-height:1.3;">SCHEDULIFY</div>',
+    unsafe_allow_html=True,
+)
 
 for kolom, nama in zip(tombol, MENU):
     kolom.button(
