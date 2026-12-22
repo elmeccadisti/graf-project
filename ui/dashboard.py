@@ -6,6 +6,8 @@ from html import escape
 
 import streamlit as st
 
+from ui.jadwal_greedy import jadwal_tampil
+
 BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
          "Agustus", "September", "Oktober", "November", "Desember"]
 HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
@@ -128,6 +130,7 @@ def kalender(data):
 
     html = "".join(f"<th>{h[:3]}</th>" for h in HARI)
     html = f"<tr>{html}</tr>"
+    jadwal = jadwal_tampil(data)
 
     for minggu in calendar.Calendar().monthdatescalendar(tahun, bulan):
         html += "<tr>"
@@ -137,9 +140,10 @@ def kalender(data):
                 continue
 
             isi = f"<b>{tgl.day}</b>"
-            for j in sorted(data["jadwal"], key=lambda x: x.get("mulai", "")):
+            for j in sorted(jadwal, key=lambda x: x.get("mulai", "")):
                 if j.get("hari") == HARI[tgl.weekday()]:
-                    isi += (f'<div class="chip ungu">{escape(j.get("mulai", ""))} '
+                    warna = "pink" if j["ditolak"] else "ungu"
+                    isi += (f'<div class="chip {warna}">{j["tanda"]}{escape(j.get("mulai", ""))} '
                             f'{escape(j.get("mata_kuliah", ""))}</div>')
             for t in data["tugas"]:
                 if t.get("tenggat") == tgl.isoformat():
@@ -193,12 +197,14 @@ def dashboard(data):
         with st.container(border=True):
             st.subheader(f"Jadwal Hari Ini · {nama_hari}")
             hari_itu = sorted(
-                (j for j in data["jadwal"] if j.get("hari") == nama_hari),
+                (j for j in jadwal_tampil(data) if j.get("hari") == nama_hari),
                 key=lambda x: x.get("mulai", ""))
             if not hari_itu:
                 st.markdown('<div class="kosong-hari">Kosong hari ini ✨</div>',
                             unsafe_allow_html=True)
             for j in hari_itu:
+                if j["ditolak"]:
+                    st.caption("❌ Ditolak:")
                 st.write(f"**{j.get('mulai')}-{j.get('selesai')}** "
                          f"{j.get('mata_kuliah')} ({j.get('ruang') or '-'})")
 

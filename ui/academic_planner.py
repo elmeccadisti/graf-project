@@ -5,6 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from ui.dashboard import GAYA, dashboard, kalender
+from ui.jadwal_greedy import hari_kuliah, pengaturan, status, susun
 from ui.penyimpanan import sinkronkan_data
 
 
@@ -36,7 +37,10 @@ def _salin_data(data):
     if not isinstance(data, dict):
         return hasil
 
-    for kunci in hasil:
+    if isinstance(data.get("pengaturan"), dict):
+        hasil["pengaturan"] = dict(data["pengaturan"])
+
+    for kunci in ("mata_kuliah", "jadwal", "tugas"):
         nilai = data.get(kunci, [])
 
         if isinstance(nilai, list):
@@ -170,7 +174,29 @@ def _halaman_mata_kuliah(data):
                 st.rerun()
 
 
+def _form_pengaturan(data):
+    atur = pengaturan(data)
+    with st.form("form_pengaturan"):
+        st.markdown("**Pengaturan Kuliah**")
+        k1, k2, k3 = st.columns(3)
+        awal = k1.selectbox("Dari hari", HARI, index=HARI.index(atur["hari_awal"]))
+        akhir = k2.selectbox("Sampai hari", HARI, index=HARI.index(atur["hari_akhir"]))
+        maks = k3.number_input(
+            "Maksimal SKS per hari", min_value=1, max_value=24, value=atur["maks_sks"]
+        )
+        if st.form_submit_button("Simpan Pengaturan"):
+            if HARI.index(awal) > HARI.index(akhir):
+                st.error("'Dari hari' tidak boleh setelah 'Sampai hari'.")
+            else:
+                data["pengaturan"] = {
+                    "hari_awal": awal, "hari_akhir": akhir, "maks_sks": int(maks),
+                }
+                if _simpan(data):
+                    st.rerun()
+
+
 def _halaman_jadwal(data):
+    _form_pengaturan(data)
 
     daftar_mk = [
         item.get("nama", "")
@@ -184,7 +210,7 @@ def _halaman_jadwal(data):
 
     with st.form("form_jadwal", clear_on_submit=True):
         mata_kuliah = st.selectbox("Mata Kuliah", daftar_mk)
-        hari = st.selectbox("Hari", HARI)
+        hari = st.selectbox("Hari yang diinginkan", hari_kuliah(data))
 
         kolom_waktu = st.columns(2)
 
@@ -202,7 +228,7 @@ def _halaman_jadwal(data):
                 key="jadwal_selesai",
             )
 
-        ruang = st.text_input("Ruangan")
+        ruang = st.text_input("Ruangan (opsional, tidak dibatasi)")
         tambah = st.form_submit_button(
             "Tambah Jadwal",
             type="primary",
@@ -231,30 +257,38 @@ def _halaman_jadwal(data):
         st.info("Belum ada jadwal kuliah.")
         return
 
-    urutan_hari = {
-        nama: indeks for indeks, nama in enumerate(HARI)
-    }
-
-    jadwal_urut = sorted(
-        data["jadwal"],
-        key=lambda item: (
-            urutan_hari.get(item.get("hari"), 7),
-            item.get("mulai", ""),
+    penempatan = sorted(
+        susun(data),
+        key=lambda b: (
+            HARI.index(b["hari"]) if b["hari"] else 7,
+            b["item"].get("mulai", ""),
         ),
     )
+    dipindah = sum(status(b) == "↪ Dipindah" for b in penempatan)
+    ditolak = sum(b["hari"] is None for b in penempatan)
+    if dipindah:
+        st.info(f"{dipindah} kuliah dipindah ke hari lain.")
+    if ditolak:
+        st.warning(f"{ditolak} kuliah ditolak karena tidak ada hari yang cukup.")
 
-    tabel = pd.DataFrame([
-        {
-            "Hari": item.get("hari", ""),
-            "Mata Kuliah": item.get("mata_kuliah", ""),
-            "Mulai": item.get("mulai", ""),
-            "Selesai": item.get("selesai", ""),
-            "Ruang": item.get("ruang", ""),
-        }
-        for item in jadwal_urut
-    ])
-
-    st.dataframe(tabel, use_container_width=True, hide_index=True)
+    st.dataframe(
+        pd.DataFrame([
+            {
+                "Status": status(b),
+                "Hari Diminta": b["item"].get("hari", ""),
+                "Hari Jadi": b["hari"] or "-",
+                "Mata Kuliah": b["item"].get("mata_kuliah", ""),
+                "SKS": b["sks"],
+                "Mulai": b["item"].get("mulai", ""),
+                "Selesai": b["item"].get("selesai", ""),
+                "Ruang": b["item"].get("ruang", ""),
+                "Alasan": b["alasan"],
+            }
+            for b in penempatan
+        ]),
+        use_container_width=True,
+        hide_index=True,
+    )
 
     pilihan = {
         (
