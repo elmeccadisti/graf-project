@@ -202,8 +202,6 @@ else:
 st.divider()
 mahasiswa = None
 
-mahasiswa = None if siapa == "Semua mahasiswa" else siapa
-
 utama, samping = st.columns([2.1, 1], gap="medium")
 
 with utama.container(border=True):
