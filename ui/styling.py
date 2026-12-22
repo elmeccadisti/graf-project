@@ -206,25 +206,60 @@ def inject_css() -> None:
             padding-top: 1.4rem;
         }
 
-        /* Buttons */
+               /* Buttons - default (non-aktif / secondary) */
         .stButton > button,
-        .stDownloadButton > button {
-            border: 0;
-            border-radius: 12px;
-            padding: 0.55rem 1.1rem;
-            font-weight: 800;
-            background: var(--purple);
-            color: white;
-            box-shadow: 0 5px 12px rgba(117, 101, 232, 0.16);
-            transition: all 0.18s ease;
+        .stButton > button[kind="secondary"] {
+            border: 1.5px solid #D6CEFF !important;
+            border-radius: 12px !important;
+            padding: 0.55rem 1.1rem !important;
+            font-weight: 700 !important;
+            background: #FFFFFF !important;
+            color: var(--purple-dark) !important;
+            box-shadow: none !important;
+            transition: all 0.18s ease !important;
+        }
+
+        .stButton > button p,
+        .stButton > button[kind="secondary"] p {
+            color: var(--purple-dark) !important;
+            font-weight: 700 !important;
         }
 
         .stButton > button:hover,
-        .stDownloadButton > button:hover {
-            background: var(--purple-dark);
-            color: white;
+        .stButton > button[kind="secondary"]:hover {
+            background: var(--purple-light) !important;
+            border-color: var(--purple) !important;
             transform: translateY(-1px);
-            box-shadow: 0 7px 16px rgba(117, 101, 232, 0.23);
+        }
+
+        /* Buttons - AKTIF (primary), Simpan Form, dan Download */
+        .stButton > button[kind="primary"],
+        .stFormSubmitButton > button,
+        .stDownloadButton > button {
+            border: 1.5px solid var(--purple) !important;
+            border-radius: 12px !important;
+            padding: 0.55rem 1.1rem !important;
+            font-weight: 800 !important;
+            background: var(--purple) !important;
+            color: #FFFFFF !important;
+            box-shadow: 0 5px 12px rgba(117, 101, 232, 0.22) !important;
+            transition: all 0.18s ease !important;
+        }
+
+        .stButton > button[kind="primary"] p,
+        .stFormSubmitButton > button p,
+        .stDownloadButton > button p {
+            color: #FFFFFF !important;
+            font-weight: 800 !important;
+        }
+
+        .stButton > button[kind="primary"]:hover,
+        .stFormSubmitButton > button:hover,
+        .stDownloadButton > button:hover {
+            background: var(--purple-dark) !important;
+            border-color: var(--purple-dark) !important;
+            transform: translateY(-1px);
+            box-shadow: 0 7px 16px rgba(117, 101, 232, 0.28) !important;
         }
 
         /* Inputs */
@@ -282,7 +317,8 @@ def inject_css() -> None:
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 0.85rem;
-            margin-bottom: 1rem;
+            margin-top: 1rem;
+            margin-bottom: 1.2rem;
         }
 
         .kpi-grid-wide {
