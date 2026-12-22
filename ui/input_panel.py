@@ -160,7 +160,7 @@ def cari_bentrok(daftar, mulai, selesai):
         (d for d in daftar if awal < d["end"] and d["start"] < akhir), None)
 
 
-def render_input_panel(tampil_algoritma=True):
+def render_input_panel(tampil_algoritma=True, kuliah=()):
     """
     Menampilkan panel input aktivitas langsung di halaman utama.
 
@@ -220,7 +220,8 @@ def render_input_panel(tampil_algoritma=True):
                     ):
                         st.error(f"Aktivitas '{bersih}' sudah ada.")
                     elif lawan := cari_bentrok(
-                        st.session_state.activities_data, waktu_mulai, waktu_selesai
+                        st.session_state.activities_data + list(kuliah),
+                        waktu_mulai, waktu_selesai
                     ):
                         st.error(
                             f"Bertabrakan dengan '{lawan['name']}' "

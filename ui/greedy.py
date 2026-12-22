@@ -248,6 +248,26 @@ def halaman_greedy():
     )
     dari_kuliah = sumber == "Jadwal Kuliah"
 
+    # Jadwal kuliah yang tidak boleh ditabrak oleh kegiatan input manual.
+    kuliah = []
+    tersimpan = st.session_state["academic_data"]
+    if not dari_kuliah and daftar_mahasiswa(tersimpan):
+        k1, k2 = st.columns(2)
+        pemilik = k1.selectbox(
+            "Kegiatan milik", daftar_mahasiswa(tersimpan), key="mhs_manual")
+        hari_manual = k2.selectbox(
+            "Hari kegiatan", HARI,
+            index=pd.Timestamp.now(tz="Asia/Jakarta").weekday(), key="hari_manual")
+        kuliah = [
+            {"name": f"Kuliah {j['mata_kuliah']}", "start": j["mulai"], "end": j["selesai"]}
+            for j in jadwal_tampil(tersimpan, pemilik)
+            if j["hari"] == hari_manual and not j["ditolak"]
+        ]
+        st.caption(
+            f"Kuliah {pemilik} hari {hari_manual}: "
+            + (", ".join(f"{k['name']} ({k['start']}-{k['end']})" for k in kuliah)
+               or "tidak ada"))
+
     atas = st.container()
     bawah = st.container()
 
@@ -265,7 +285,19 @@ def halaman_greedy():
     else:
         with bawah:
             with st.expander("Kelola data kegiatan (form, impor CSV/JSON, edit tabel, reset)"):
-                aktivitas, _ = render_input_panel(tampil_algoritma=False)
+                aktivitas, _ = render_input_panel(tampil_algoritma=False, kuliah=kuliah)
+
+    # Cek juga kegiatan dari tabel, impor file, atau Load Contoh.
+    tabrakan = [
+        f"'{a.name}' dengan {k['name']} ({k['start']}-{k['end']})"
+        for a in aktivitas
+        for k in kuliah
+        if _format_waktu(a.start) < k["end"] and k["start"] < _format_waktu(a.end)
+    ]
+    if tabrakan:
+        st.warning(
+            "Kegiatan menabrak jadwal kuliah, silakan ganti jamnya: "
+            + ", ".join(tabrakan[:5]))
 
     with atas:
         # Rasio [1, 1] sama persis dengan ui/dashboard.py
@@ -305,7 +337,7 @@ def halaman_greedy():
                                 st.session_state["pesan_tambah"] = "Jam selesai harus setelah jam mulai."
                             elif any(d["name"].casefold() == bersih.casefold() for d in daftar):
                                 st.session_state["pesan_tambah"] = f"Kegiatan '{bersih}' sudah ada."
-                            elif lawan := cari_bentrok(daftar, b_mulai, b_selesai):
+                            elif lawan := cari_bentrok(daftar + kuliah, b_mulai, b_selesai):
                                 st.session_state["pesan_tambah"] = (
                                     f"Bertabrakan dengan '{lawan['name']}' "
                                     f"({lawan['start']}-{lawan['end']}). Silakan ganti jamnya.")
