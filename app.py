@@ -25,7 +25,7 @@ st.set_page_config(
     page_title="Schedulify - Dashboard Penjadwalan",
     page_icon="📅",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 
@@ -34,14 +34,46 @@ st.set_page_config(
 # ==================================================
 
 inject_css()
-bagian = st.sidebar.radio(
-    "Menu utama",
-    ["Penjadwalan Greedy", "Akademik"],
-    key="menu_utama",
-)
+st.markdown("""<style>
+.stApp .block-container { padding-top: 4.5rem; }
+.stApp button[data-testid="stBaseButton-secondary"],
+.stApp button[kind="secondary"] {
+    background: #FFFFFF !important; border: 1px solid #E4E0F0 !important; }
+.stApp button[data-testid="stBaseButton-secondary"] p,
+.stApp button[kind="secondary"] p { color: #29233F !important; }
+.stApp button[data-testid="stBaseButton-primary"] p,
+.stApp button[kind="primary"] p { color: #FFFFFF !important; }
+[data-testid="stVerticalBlockBorderWrapper"] { background: #FFFFFF; }
+</style>""", unsafe_allow_html=True)
 
-if bagian == "Akademik":
-    render_academic_planner()
+MENU = [
+    "Penjadwalan Greedy",
+    "Dashboard Akademik",
+    "Kelola Kuliah",
+    "Kalender",
+]
+
+
+def _pindah(nama):
+    st.session_state["halaman"] = nama
+
+
+st.session_state.setdefault("halaman", "Dashboard Akademik")
+merek, *tombol = st.columns([1.2, 1, 1, 0.8, 0.7])
+merek.markdown("### 📅 SCHEDULIFY")
+
+for kolom, nama in zip(tombol, MENU):
+    kolom.button(
+        nama,
+        key=f"nav_{nama}",
+        type="primary" if st.session_state["halaman"] == nama else "secondary",
+        on_click=_pindah,
+        args=(nama,),
+        use_container_width=True,
+    )
+
+if st.session_state["halaman"] != "Penjadwalan Greedy":
+    render_academic_planner(st.session_state["halaman"])
     st.stop()
 
 render_hero_banner(
