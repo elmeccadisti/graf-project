@@ -5,6 +5,10 @@ import pandas as pd
 import streamlit as st
 
 from ui.dashboard import dashboard
+from ui.jadwal_greedy import (
+    daftar_mahasiswa, hari_kuliah, kunci_kelas, lengkap,
+    menit, pengaturan, status, susun,
+)
 from ui.penyimpanan import sinkronkan_data
 
 
@@ -36,7 +40,10 @@ def _salin_data(data):
     if not isinstance(data, dict):
         return hasil
 
-    for kunci in hasil:
+    if isinstance(data.get("pengaturan"), dict):
+        hasil["pengaturan"] = dict(data["pengaturan"])
+
+    for kunci in ("mata_kuliah", "jadwal", "tugas"):
         nilai = data.get(kunci, [])
 
         if isinstance(nilai, list):
@@ -70,45 +77,93 @@ def _buat_id():
     return str(uuid4())
 
 
+KOLOM_CSV = ["mahasiswa", "nama", "kode", "sks", "dosen", "kelas",
+             "hari", "mulai", "selesai", "ruang"]
+
+
+def _tambah_mata_kuliah(data, isian):
+    """Memvalidasi satu isian. Mengembalikan pesan kesalahan atau None."""
+    isian = {k: str(isian.get(k, "")).strip() for k in KOLOM_CSV}
+    if not isian["mahasiswa"] or not isian["nama"]:
+        return "Nama mahasiswa dan nama mata kuliah wajib diisi."
+    isian["hari"] = isian["hari"].title()
+    if isian["hari"] not in HARI:
+        return f"Hari '{isian['hari']}' tidak dikenal."
+    try:
+        isian["sks"] = int(float(isian["sks"]))
+        mulai, selesai = menit(isian["mulai"]), menit(isian["selesai"])
+    except ValueError:
+        return "SKS harus angka dan jam berformat HH:MM."
+    if not 1 <= isian["sks"] <= 6 or not 0 <= mulai < selesai <= 24 * 60:
+        return "SKS harus 1-6 dan jam selesai harus setelah jam mulai."
+
+    for lama in data["mata_kuliah"]:
+        if (lengkap(lama)
+                and lama["mahasiswa"].casefold() == isian["mahasiswa"].casefold()
+                and lama["nama"].casefold() == isian["nama"].casefold()):
+            return f"{isian['mahasiswa']} sudah mengambil {isian['nama']}."
+
+    # Kelas yang sama harus punya SKS, dosen, hari, dan jam yang sama.
+    for lama in data["mata_kuliah"]:
+        if lengkap(lama) and kunci_kelas(lama) == kunci_kelas(isian):
+            for k in ("nama", "kelas", "kode", "sks", "dosen", "hari",
+                      "mulai", "selesai", "ruang"):
+                isian[k] = lama.get(k, "")
+            break
+
+    data["mata_kuliah"].append({"id": _buat_id(), **isian})
+    return None
+
+
 def _halaman_mata_kuliah(data):
 
-    with st.form("form_mata_kuliah", clear_on_submit=True):
+    with st.form("form_mata_kuliah"):
+        mahasiswa = st.text_input("Nama Mahasiswa")
         nama = st.text_input("Nama Mata Kuliah")
-        kode = st.text_input("Kode Mata Kuliah")
-        sks = st.number_input(
-            "Jumlah SKS",
-            min_value=1,
-            max_value=6,
-            value=3,
-        )
+        k1, k2, k3 = st.columns(3)
+        kode = k1.text_input("Kode Mata Kuliah")
+        kelas = k2.text_input("Kelas", value="A")
+        sks = k3.number_input("Jumlah SKS", min_value=1, max_value=6, value=3)
         dosen = st.text_input("Nama Dosen")
-        kelas = st.text_input("Kelas")
+        k4, k5, k6 = st.columns(3)
+        hari = k4.selectbox("Hari yang diinginkan", hari_kuliah(data))
+        mulai = k5.time_input("Jam Mulai", value=time(8, 0))
+        selesai = k6.time_input("Jam Selesai", value=time(10, 30))
+        ruang = st.text_input("Ruangan (opsional)")
 
-        tambah = st.form_submit_button(
-            "Tambah Mata Kuliah",
-            type="primary",
-        )
+        if st.form_submit_button("Tambah Mata Kuliah", type="primary"):
+            galat = _tambah_mata_kuliah(data, {
+                "mahasiswa": mahasiswa, "nama": nama, "kode": kode,
+                "sks": sks, "dosen": dosen, "kelas": kelas, "hari": hari,
+                "mulai": mulai.strftime("%H:%M"),
+                "selesai": selesai.strftime("%H:%M"), "ruang": ruang,
+            })
+            if galat:
+                st.error(galat)
+            elif _simpan(data):
+                st.rerun()
 
-        if tambah:
-            if not nama.strip():
-                st.error("Nama mata kuliah wajib diisi.")
-            elif any(
-                item.get("nama", "").casefold() == nama.strip().casefold()
-                for item in data["mata_kuliah"]
-            ):
-                st.error("Mata kuliah tersebut sudah terdaftar.")
+    st.caption(
+        "Jika mata kuliah dan kelasnya sudah ada, hari dan jamnya "
+        "mengikuti data yang pertama diinput."
+    )
+
+    with st.expander("Impor banyak data dari CSV"):
+        berkas = st.file_uploader("File CSV", type=["csv"], key="csv_kuliah")
+        if berkas and st.button("Impor CSV", type="primary"):
+            try:
+                baris = pd.read_csv(berkas, dtype=str).fillna("").to_dict("records")
+            except (ValueError, UnicodeError) as error:
+                st.error(f"File tidak bisa dibaca: {error}")
             else:
-                data["mata_kuliah"].append({
-                    "id": _buat_id(),
-                    "nama": nama.strip(),
-                    "kode": kode.strip(),
-                    "sks": int(sks),
-                    "dosen": dosen.strip(),
-                    "kelas": kelas.strip(),
-                })
-
-                if _simpan(data):
-                    st.rerun()
+                galat = [g for g in (_tambah_mata_kuliah(data, b) for b in baris) if g]
+                st.session_state["pesan_impor"] = (
+                    f"{len(baris) - len(galat)} baris masuk, {len(galat)} dilewati. "
+                    + " ".join(galat[:3]))
+                _simpan(data)
+                st.rerun()
+    if "pesan_impor" in st.session_state:
+        st.success(st.session_state.pop("pesan_impor"))
 
     st.divider()
     st.subheader("Daftar Mata Kuliah")
@@ -117,177 +172,120 @@ def _halaman_mata_kuliah(data):
         st.info("Belum ada mata kuliah. Tambahkan melalui formulir di atas.")
         return
 
-    tabel = pd.DataFrame([
-        {
-            "Nama": item.get("nama", ""),
-            "Kode": item.get("kode", ""),
-            "SKS": item.get("sks", 0),
-            "Dosen": item.get("dosen", ""),
-            "Kelas": item.get("kelas", ""),
-        }
-        for item in data["mata_kuliah"]
-    ])
-
-    st.dataframe(tabel, use_container_width=True, hide_index=True)
-
-    pilihan = {
-        (
-            f"{item.get('nama', '')} "
-            f"({item.get('kode') or '-'}) · {item['id'][:8]}"
-        ): item["id"]
-        for item in data["mata_kuliah"]
-    }
-
-    label = st.selectbox(
-        "Pilih mata kuliah untuk dihapus",
-        options=list(pilihan.keys()),
-    )
-
-    if st.button("Hapus Mata Kuliah", type="secondary"):
-        id_pilihan = pilihan[label]
-
-        sedang_digunakan = any(
-            item.get("mata_kuliah") in [
-                mk.get("nama")
-                for mk in data["mata_kuliah"]
-                if mk.get("id") == id_pilihan
-            ]
-            for item in data["jadwal"] + data["tugas"]
+    if not all(lengkap(m) for m in data["mata_kuliah"]):
+        st.warning(
+            "Ada data lama tanpa nama mahasiswa atau jam. Data itu tidak "
+            "dijadwalkan; hapus lalu input ulang."
         )
 
-        if sedang_digunakan:
-            st.warning(
-                "Mata kuliah ini masih digunakan oleh jadwal atau tugas. "
-                "Hapus atau ubah data terkait terlebih dahulu."
-            )
-        else:
-            data["mata_kuliah"] = [
-                item for item in data["mata_kuliah"]
-                if item.get("id") != id_pilihan
-            ]
-
-            if _simpan(data):
-                st.rerun()
-
-
-def _halaman_jadwal(data):
-
-    daftar_mk = [
-        item.get("nama", "")
-        for item in data["mata_kuliah"]
-        if item.get("nama")
-    ]
-
-    if not daftar_mk:
-        st.warning("Tambahkan mata kuliah terlebih dahulu.")
-        return
-
-    with st.form("form_jadwal", clear_on_submit=True):
-        mata_kuliah = st.selectbox("Mata Kuliah", daftar_mk)
-        hari = st.selectbox("Hari", HARI)
-
-        kolom_waktu = st.columns(2)
-
-        with kolom_waktu[0]:
-            mulai = st.time_input(
-                "Jam Mulai",
-                value=time(8, 0),
-                key="jadwal_mulai",
-            )
-
-        with kolom_waktu[1]:
-            selesai = st.time_input(
-                "Jam Selesai",
-                value=time(10, 0),
-                key="jadwal_selesai",
-            )
-
-        ruang = st.text_input("Ruangan")
-        tambah = st.form_submit_button(
-            "Tambah Jadwal",
-            type="primary",
-        )
-
-        if tambah:
-            if selesai <= mulai:
-                st.error("Jam selesai harus setelah jam mulai.")
-            else:
-                data["jadwal"].append({
-                    "id": _buat_id(),
-                    "mata_kuliah": mata_kuliah,
-                    "hari": hari,
-                    "mulai": mulai.strftime("%H:%M"),
-                    "selesai": selesai.strftime("%H:%M"),
-                    "ruang": ruang.strip(),
-                })
-
-                if _simpan(data):
-                    st.rerun()
-
-    st.divider()
-    st.subheader("Daftar Jadwal")
-
-    if not data["jadwal"]:
-        st.info("Belum ada jadwal kuliah.")
-        return
-
-    urutan_hari = {
-        nama: indeks for indeks, nama in enumerate(HARI)
-    }
-
-    jadwal_urut = sorted(
-        data["jadwal"],
-        key=lambda item: (
-            urutan_hari.get(item.get("hari"), 7),
-            item.get("mulai", ""),
-        ),
-    )
-
-    tabel = pd.DataFrame([
-        {
-            "Hari": item.get("hari", ""),
-            "Mata Kuliah": item.get("mata_kuliah", ""),
-            "Mulai": item.get("mulai", ""),
-            "Selesai": item.get("selesai", ""),
-            "Ruang": item.get("ruang", ""),
-        }
-        for item in jadwal_urut
-    ])
-
+    tabel = pd.DataFrame(
+        [{k: m.get(k, "") for k in KOLOM_CSV} for m in data["mata_kuliah"]])
     st.dataframe(tabel, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Unduh CSV", tabel.to_csv(index=False), "mata_kuliah.csv", "text/csv")
 
     pilihan = {
-        (
-            f"{item.get('hari')} · {item.get('mulai')} · "
-            f"{item.get('mata_kuliah')} · {item['id'][:8]}"
-        ): item["id"]
-        for item in data["jadwal"]
+        f"{m.get('mahasiswa', '-')} · {m.get('nama', '')} · {m['id'][:8]}": m["id"]
+        for m in data["mata_kuliah"]
     }
+    label = st.selectbox("Pilih mata kuliah untuk dihapus", list(pilihan))
+    kiri, kanan = st.columns(2)
 
-    label = st.selectbox(
-        "Pilih jadwal untuk dihapus",
-        options=list(pilihan.keys()),
-    )
+    if kiri.button("Hapus Mata Kuliah"):
+        data["mata_kuliah"] = [
+            m for m in data["mata_kuliah"] if m.get("id") != pilihan[label]]
+        if _simpan(data):
+            st.rerun()
 
-    if st.button("Hapus Jadwal"):
-        id_pilihan = pilihan[label]
-
-        data["jadwal"] = [
-            item for item in data["jadwal"]
-            if item.get("id") != id_pilihan
-        ]
-
+    yakin = kanan.checkbox("Saya yakin ingin menghapus semua mata kuliah")
+    if kanan.button("Hapus Semua", disabled=not yakin):
+        data["mata_kuliah"] = []
         if _simpan(data):
             st.rerun()
 
 
+def _form_pengaturan(data):
+    atur = pengaturan(data)
+    with st.form("form_pengaturan"):
+        st.markdown("**Pengaturan Kuliah**")
+        k1, k2, k3 = st.columns(3)
+        awal = k1.selectbox("Dari hari", HARI, index=HARI.index(atur["hari_awal"]))
+        akhir = k2.selectbox("Sampai hari", HARI, index=HARI.index(atur["hari_akhir"]))
+        maks = k3.number_input(
+            "Maksimal SKS per hari", min_value=1, max_value=24, value=atur["maks_sks"])
+        k4, k5 = st.columns(2)
+        jam_awal = k4.time_input("Kuliah paling pagi", time.fromisoformat(atur["jam_awal"]))
+        jam_akhir = k5.time_input("Kuliah paling sore", time.fromisoformat(atur["jam_akhir"]))
+        minimal = st.checkbox(
+            "Minimalkan jumlah hari kuliah", value=atur["minimal"],
+            help="Dicentang: hari diisi sepadat mungkin. Tidak: hari yang diminta didahulukan.")
+
+        if st.form_submit_button("Simpan & Susun Jadwal", type="primary"):
+            if HARI.index(awal) > HARI.index(akhir):
+                st.error("'Dari hari' tidak boleh setelah 'Sampai hari'.")
+            elif jam_awal >= jam_akhir:
+                st.error("Jam paling sore harus setelah jam paling pagi.")
+            else:
+                data["pengaturan"] = {
+                    "hari_awal": awal, "hari_akhir": akhir, "maks_sks": int(maks),
+                    "jam_awal": jam_awal.strftime("%H:%M"),
+                    "jam_akhir": jam_akhir.strftime("%H:%M"), "minimal": minimal,
+                }
+                if _simpan(data):
+                    st.rerun()
+
+
+def _halaman_jadwal(data):
+    _form_pengaturan(data)
+    st.divider()
+    st.subheader("Jadwal Otomatis")
+
+    hasil = susun(data)
+    if not hasil["kelas"]:
+        st.info("Belum ada data. Isi dulu di bagian Mata Kuliah.")
+        return
+
+    dipakai = hasil["hari_dipakai"]
+    st.info(
+        f"Hari kuliah yang dipakai: {len(dipakai)} ({', '.join(dipakai) or '-'}). "
+        f"Batas bawah teoretis: {hasil['batas_bawah']} hari.")
+    ditolak = sum(k["hari"] is None for k in hasil["kelas"])
+    if ditolak:
+        st.warning(f"{ditolak} kelas tidak mendapat jadwal. Longgarkan pengaturan.")
+
+    siapa = st.selectbox(
+        "Tampilkan jadwal", ["Semua mahasiswa"] + daftar_mahasiswa(data),
+        key="filter_jadwal")
+    kelas = [
+        k for k in hasil["kelas"]
+        if siapa == "Semua mahasiswa"
+        or siapa.casefold() in {m.casefold() for m in k["mahasiswa"]}
+    ]
+    kelas.sort(key=lambda k: (HARI.index(k["hari"]) if k["hari"] else 7, k["mulai"]))
+    tabel = pd.DataFrame([
+        {
+            "Status": status(k),
+            "Hari": k["hari"] or "-",
+            "Mulai": k["mulai"] if k["hari"] else "-",
+            "Selesai": k["selesai"] if k["hari"] else "-",
+            "Mata Kuliah": k["nama"],
+            "Kelas": k["kelas"],
+            "SKS": k["sks"],
+            "Dosen": k["dosen"],
+            "Mahasiswa": ", ".join(k["mahasiswa"]),
+            "Keterangan": k["alasan"],
+        }
+        for k in kelas
+    ])
+    st.dataframe(tabel, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Unduh Jadwal (CSV)", tabel.to_csv(index=False), "jadwal.csv", "text/csv")
+
+
 def _halaman_tugas(data):
 
-    daftar_mk = ["Umum"] + [
-        item.get("nama", "")
-        for item in data["mata_kuliah"]
-        if item.get("nama")
-    ]
+    daftar_mk = ["Umum"] + sorted(
+        {item["nama"] for item in data["mata_kuliah"] if item.get("nama")})
 
     with st.form("form_tugas", clear_on_submit=True):
         nama = st.text_input("Nama Tugas")
