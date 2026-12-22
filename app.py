@@ -9,6 +9,7 @@ from core.algorithms import (
     welsh_powell_coloring,
 )
 
+from ui.academic_planner import render_academic_planner
 from ui.input_panel import render_input_panel
 from ui.timeline import render_timeline
 from ui.explanation_panel import render_explanation
@@ -24,7 +25,7 @@ st.set_page_config(
     page_title="Schedulify - Dashboard Penjadwalan",
     page_icon="📅",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",,
 )
 
 
@@ -33,6 +34,15 @@ st.set_page_config(
 # ==================================================
 
 inject_css()
+bagian = st.sidebar.radio(
+    "Menu utama",
+    ["Penjadwalan Greedy", "Akademik"],
+    key="menu_utama",
+)
+
+if bagian == "Akademik":
+    render_academic_planner()
+    st.stop()
 
 render_hero_banner(
     title="Dashboard Penjadwalan Kegiatan",
