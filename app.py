@@ -105,6 +105,7 @@ st.markdown(
         margin-bottom: 1rem;
     }
     .spacer-md { height: 0.75rem; }
+    div.stFormSubmitButton button p { color: #FFFFFF !important; font-weight: 700 !important; }
     </style>""",
     unsafe_allow_html=True,
 )
@@ -199,11 +200,8 @@ else:
 # ==================================================
 
 st.divider()
-siapa = st.selectbox(
-    "Jadwal milik",
-    ["Semua mahasiswa"] + daftar_mahasiswa(data),
-    key="filter_dashboard",
-)
+mahasiswa = None
+
 mahasiswa = None if siapa == "Semua mahasiswa" else siapa
 
 utama, samping = st.columns([2.1, 1], gap="medium")
