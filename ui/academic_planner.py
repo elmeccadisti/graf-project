@@ -1,11 +1,10 @@
-import calendar
 from datetime import date, datetime, time, timedelta
-from html import escape
 from uuid import uuid4
 
 import pandas as pd
 import streamlit as st
 
+from ui.dashboard import GAYA, dashboard, kalender
 from ui.penyimpanan import sinkronkan_data
 
 
@@ -24,27 +23,6 @@ HARI = [
     "Sabtu",
     "Minggu",
 ]
-
-
-BULAN = [
-    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-    "Juli", "Agustus", "September", "Oktober", "November", "Desember",
-]
-
-GAYA_KALENDER = """<style>
-.kalender { overflow-x: auto; }
-.kalender table { width: 100%; min-width: 700px; table-layout: fixed;
-    border-collapse: collapse; background: #FFFFFF; color: #29233F; }
-.kalender th, .kalender td { border: 1px solid #E4E0F0; padding: 6px;
-    vertical-align: top; }
-.kalender td { height: 100px; overflow-wrap: anywhere; }
-.kalender td.kosong { background: #F8F7FC; }
-.kalender td.hari-ini { border: 2px solid #6C5CE7; }
-.kalender .kuliah, .kalender .tugas { border-radius: 6px; padding: 2px 5px;
-    margin-top: 4px; font-size: 0.75rem; }
-.kalender .kuliah { background: #EDE9FF; }
-.kalender .tugas { background: #FFE8F1; }
-</style>"""
 
 
 def _salin_data(data):
@@ -90,102 +68,6 @@ def _judul_halaman(judul, deskripsi):
 
 def _buat_id():
     return str(uuid4())
-
-
-def _dashboard(data):
-    _judul_halaman(
-        "Dashboard Akademik",
-        "Ringkasan kegiatan kuliah dan tugasmu.",
-    )
-
-    hari_ini = date.today()
-    nama_hari = HARI[hari_ini.weekday()]
-
-    jadwal_hari_ini = [
-        item for item in data["jadwal"]
-        if item.get("hari") == nama_hari
-    ]
-    jadwal_hari_ini.sort(key=lambda item: item.get("mulai", ""))
-
-    tugas_belum = [
-        item for item in data["tugas"]
-        if item.get("status") != "Selesai"
-    ]
-
-    tugas_terdekat = []
-
-    for item in tugas_belum:
-        try:
-            tenggat = date.fromisoformat(item["tenggat"])
-            if tenggat >= hari_ini:
-                tugas_terdekat.append((tenggat, item))
-        except (KeyError, TypeError, ValueError):
-            continue
-
-    tugas_terdekat.sort(key=lambda pasangan: pasangan[0])
-
-    selesai = sum(
-        1 for item in data["tugas"]
-        if item.get("status") == "Selesai"
-    )
-
-    total_tugas = len(data["tugas"])
-    belum_selesai = total_tugas - selesai
-
-    kolom = st.columns(4)
-    kolom[0].metric("Mata Kuliah", len(data["mata_kuliah"]))
-    kolom[1].metric("Jadwal Kuliah", len(data["jadwal"]))
-    kolom[2].metric("Tugas Belum Selesai", belum_selesai)
-    kolom[3].metric("Tugas Selesai", selesai)
-
-    st.divider()
-
-    kiri, kanan = st.columns([1.15, 1])
-
-    with kiri:
-        st.subheader(f"Jadwal Hari Ini · {nama_hari}")
-
-        if not jadwal_hari_ini:
-            st.info("Tidak ada jadwal kuliah hari ini.")
-        else:
-            for item in jadwal_hari_ini:
-                with st.container(border=True):
-                    st.markdown(
-                        f"**{item.get('mata_kuliah', 'Kuliah')}**"
-                    )
-                    st.write(
-                        f"{item.get('mulai', '--:--')} – "
-                        f"{item.get('selesai', '--:--')}"
-                    )
-                    st.caption(f"Ruang: {item.get('ruang') or '-'}")
-
-    with kanan:
-        st.subheader("Deadline Terdekat")
-
-        if not tugas_terdekat:
-            st.info("Tidak ada deadline yang akan datang.")
-        else:
-            for tenggat, item in tugas_terdekat[:5]:
-                with st.container(border=True):
-                    st.markdown(f"**{item.get('nama', 'Tugas')}**")
-                    st.caption(
-                        f"{item.get('mata_kuliah', '-')} · "
-                        f"{tenggat.strftime('%d %B %Y')}"
-                    )
-                    st.write(
-                        f"Prioritas: {item.get('prioritas', 'Sedang')}"
-                    )
-
-    if total_tugas:
-        st.divider()
-        st.subheader("Progres Tugas")
-
-        progres = selesai / total_tugas
-        st.progress(progres)
-        st.caption(
-            f"{selesai} dari {total_tugas} tugas selesai "
-            f"({progres:.0%})."
-        )
 
 
 def _halaman_mata_kuliah(data):
@@ -521,107 +403,31 @@ def _halaman_tugas(data):
             st.rerun()
 
 
-def _halaman_kalender(data):
-    _judul_halaman(
-        "Kalender Akademik",
-        "Jadwal kuliah dan deadline tugas dalam satu bulan.",
-    )
-
-    hari_ini = date.today()
-    kolom_bulan, kolom_tahun = st.columns(2)
-    bulan = kolom_bulan.selectbox(
-        "Bulan",
-        range(1, 13),
-        index=hari_ini.month - 1,
-        format_func=lambda nomor: BULAN[nomor - 1],
-    )
-    tahun = kolom_tahun.number_input(
-        "Tahun", min_value=2000, max_value=2100, value=hari_ini.year
-    )
-
-    kepala = "".join(f"<th>{nama}</th>" for nama in HARI)
-    baris = ""
-
-    for minggu in calendar.monthcalendar(int(tahun), bulan):
-        sel = ""
-
-        for indeks, nomor in enumerate(minggu):
-            if nomor == 0:
-                sel += '<td class="kosong"></td>'
-                continue
-
-            tanggal = date(int(tahun), bulan, nomor)
-            isi = f"<b>{nomor}</b>"
-
-            for item in sorted(
-                (j for j in data["jadwal"] if j.get("hari") == HARI[indeks]),
-                key=lambda j: j.get("mulai", ""),
-            ):
-                teks = escape(
-                    f"{item.get('mulai')}-{item.get('selesai')} "
-                    f"{item.get('mata_kuliah')} ({item.get('ruang') or '-'})"
-                )
-                isi += f'<div class="kuliah">{teks}</div>'
-
-            for item in data["tugas"]:
-                if item.get("tenggat") == tanggal.isoformat():
-                    tanda = "✅" if item.get("status") == "Selesai" else "📝"
-                    isi += (
-                        f'<div class="tugas">{tanda} '
-                        f'{escape(item.get("nama", "Tugas"))}</div>'
-                    )
-
-            kelas = ' class="hari-ini"' if tanggal == hari_ini else ""
-            sel += f"<td{kelas}>{isi}</td>"
-
-        baris += f"<tr>{sel}</tr>"
-
-    st.markdown(
-        f"{GAYA_KALENDER}<div class='kalender'><table>"
-        f"<tr>{kepala}</tr>{baris}</table></div>",
-        unsafe_allow_html=True,
-    )
-    st.caption("Ungu: kuliah (berulang tiap minggu). Merah muda: deadline tugas.")
-
-
 def _halaman_kelola(data):
     st.title("Kelola Kuliah")
-    tab_mk, tab_jadwal, tab_tugas = st.tabs(
-        ["Mata Kuliah", "Jadwal Kuliah", "Tugas & Deadline"]
+    halaman = {
+        "Mata Kuliah": _halaman_mata_kuliah,
+        "Jadwal Kuliah": _halaman_jadwal,
+        "Tugas & Deadline": _halaman_tugas,
+    }
+    bagian = st.radio(
+        "Bagian", list(halaman), horizontal=True,
+        key="bagian_kelola", label_visibility="collapsed",
     )
-
-    with tab_mk:
-        _halaman_mata_kuliah(data)
-    with tab_jadwal:
-        _halaman_jadwal(data)
-    with tab_tugas:
-        _halaman_tugas(data)
+    halaman[bagian](data)
 
 
-def render_academic_planner():
-    """Menampilkan aplikasi Academic Planner mahasiswa."""
-
-    st.sidebar.title("Schedulify")
-    st.sidebar.caption("Academic Planner")
-
-    menu = st.sidebar.radio(
-        "Navigasi Planner",
-        [
-            "Dashboard",
-            "Kelola Kuliah",
-            "Kalender",
-        ],
-        key="navigasi_academic_planner",
-    )
-
+def render_academic_planner(menu):
+    """Menampilkan halaman akademik sesuai menu yang dipilih."""
     if not sinkronkan_data(_salin_data):
         return
 
     data = _salin_data(st.session_state["academic_data"])
 
-    if menu == "Dashboard":
-        _dashboard(data)
+    if menu == "Dashboard Akademik":
+        dashboard(data)
     elif menu == "Kelola Kuliah":
         _halaman_kelola(data)
     elif menu == "Kalender":
-        _halaman_kalender(data)
+        st.markdown(GAYA, unsafe_allow_html=True)
+        kalender(data)
