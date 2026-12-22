@@ -53,11 +53,29 @@ st.markdown(
         color: #FFFFFF !important;
         font-weight: 700 !important;
     }
+    /* Rapikan tinggi & jarak bawah hero dan 4 kartu KPI */
+    .hero, .kartu {
+        box-sizing: border-box !important;
+    }
+    .top-hero {
+        height: 232px !important;
+        min-height: 232px !important;
+        margin-bottom: 1.6rem !important;
+        padding: 28px 28px !important;
+    }
+    .top-grid {
+        margin-bottom: 1.6rem !important;
+    }
+    .top-grid .kartu {
+        height: 108px !important;
+        min-height: 108px !important;
+    }
     div[data-testid="stVerticalBlockBorderWrapper"] {
         background: #FFFFFF !important;
         border-radius: 20px !important;
         border: 1px solid rgba(214, 198, 248, 0.65) !important;
         box-shadow: 0 8px 24px rgba(111, 98, 246, 0.07) !important;
+        margin-top: 0.4rem !important;
     }
     /* Pill selector Akademik vs Non-Akademik */
     div[data-testid="stRadio"] > div[role="radiogroup"] {
@@ -84,8 +102,9 @@ st.markdown(
         color: #5B4BD6;
         line-height: 1.25;
         letter-spacing: -0.02em;
-        margin-bottom: 0.9rem;
+        margin-bottom: 1rem;
     }
+    .spacer-md { height: 0.75rem; }
     </style>""",
     unsafe_allow_html=True,
 )
@@ -97,7 +116,7 @@ def _ke_tambah_tugas():
 
 
 # ==================================================
-# 3. HEADER BERSIH (TANPA MENU NAVIGASI ATAS)
+# 3. HEADER BERSIH & SINKRONISASI DATA
 # ==================================================
 
 st.markdown('<div class="brand-bar">SCHEDULIFY</div>', unsafe_allow_html=True)
@@ -112,7 +131,38 @@ selesai = sum(t.get("status") == "Selesai" for t in data["tugas"])
 
 
 # ==================================================
-# 4. PILIH KATEGORI SEBELUM MENGISI
+# 4. HERO BANNER + 4 KARTU KPI (DI ATAS TOGGLE)
+# ==================================================
+
+kiri, kanan = st.columns([1, 1], gap="medium")
+kiri.markdown(
+    '<div class="hero top-hero"><div><div class="judul">DASHBOARD<br>SCHEDULIFY</div>'
+    '<p>Kelola kuliah, tugas & kegiatan harianmu</p></div>'
+    f'{_maskot_banner()}</div>',
+    unsafe_allow_html=True,
+)
+
+kelas = susun(data)["kelas"]
+kartu = [
+    (len({k["nama"].casefold() for k in kelas}), "Mata Kuliah", "#A8E6DA", "kotak"),
+    (sum(k["hari"] is not None for k in kelas), "Jadwal Kuliah", "#FFC4D8", "lambai"),
+    (len(data["tugas"]) - selesai, "Tugas Aktif", "#C3DAFF", "tawa"),
+    (selesai, "Tugas Selesai", "#FFE393", "bintang"),
+]
+kanan.markdown(
+    '<div class="grid top-grid">'
+    + "".join(
+        f'<div class="kartu" style="background:{w}"><div><b>{n}</b>{label}</div>'
+        f'{_maskot_kartu(jenis)}</div>'
+        for n, label, w, jenis in kartu
+    )
+    + "</div>",
+    unsafe_allow_html=True,
+)
+
+
+# ==================================================
+# 5. PILIH KATEGORI (DI BAWAH HEADER)
 # ==================================================
 
 st.markdown("**Mau jadwalkan apa hari ini?**")
@@ -123,47 +173,29 @@ kategori = st.radio(
     key="kategori_input",
     label_visibility="collapsed",
 )
+st.markdown('<div class="spacer-md"></div>', unsafe_allow_html=True)
 
 
 # ==================================================
-# 5. KONTEN SESUAI KATEGORI (1 HERO SAJA)
+# 6. KONTEN SESUAI KATEGORI
 # ==================================================
 
 if kategori == "Akademik":
-    kiri, kanan = st.columns([1, 1])
-    kiri.markdown(
-        '<div class="hero"><div><div class="judul">DASHBOARD<br>AKADEMIK</div>'
-        '<p>Ringkasan kuliah & tugasmu</p></div>'
-        f'{_maskot_banner()}</div>',
-        unsafe_allow_html=True,
-    )
-
-    kelas = susun(data)["kelas"]
-    kartu = [
-        (len({k["nama"].casefold() for k in kelas}), "Mata Kuliah", "#A8E6DA", "kotak"),
-        (sum(k["hari"] is not None for k in kelas), "Jadwal Kuliah", "#FFC4D8", "lambai"),
-        (len(data["tugas"]) - selesai, "Tugas Aktif", "#C3DAFF", "tawa"),
-        (selesai, "Tugas Selesai", "#FFE393", "bintang"),
-    ]
-    kanan.markdown(
-        '<div class="grid">'
-        + "".join(
-            f'<div class="kartu" style="background:{w}"><div><b>{n}</b>{label}</div>'
-            f'{_maskot_kartu(jenis)}</div>'
-            for n, label, w, jenis in kartu
-        )
-        + "</div>",
-        unsafe_allow_html=True,
-    )
-
     with st.container(border=True):
         _halaman_kelola(data)
 else:
+    # Sembunyikan hero & KPI kedua di dalam halaman_greedy agar tetap 1 header saja
+    st.markdown(
+        """<style>
+        .hero:not(.top-hero), .grid:not(.top-grid) { display: none !important; }
+        </style>""",
+        unsafe_allow_html=True,
+    )
     halaman_greedy()
 
 
 # ==================================================
-# 6. KALENDER & RINGKASAN HARI INI (SELALU TAMPIL)
+# 7. KALENDER & RINGKASAN HARI INI (SELALU TAMPIL)
 # ==================================================
 
 st.divider()
@@ -174,7 +206,7 @@ siapa = st.selectbox(
 )
 mahasiswa = None if siapa == "Semua mahasiswa" else siapa
 
-utama, samping = st.columns([2.1, 1])
+utama, samping = st.columns([2.1, 1], gap="medium")
 
 with utama.container(border=True):
     kalender(data, mahasiswa)
@@ -223,7 +255,7 @@ with samping:
 
 
 # ==================================================
-# 7. FOOTER
+# 8. FOOTER
 # ==================================================
 
 st.divider()
