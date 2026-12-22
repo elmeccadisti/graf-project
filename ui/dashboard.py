@@ -6,6 +6,8 @@ from html import escape
 
 import streamlit as st
 
+from ui.jadwal_greedy import daftar_mahasiswa, jadwal_tampil, susun
+
 BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
          "Agustus", "September", "Oktober", "November", "Desember"]
 HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
@@ -100,12 +102,6 @@ def _maskot_kartu(jenis):
                '<path d="M22 42Q6 36 8 18M8 18l-5 -7M8 18l1 -10M8 18l8 -7" '
                'fill="none" stroke="#A8466B" stroke-width="3.5" stroke-linecap="round"/>'
                + _mata(48, 36) + _senyum(48, 48))
-    elif jenis == "sedih":
-        isi = (f'<rect x="14" y="12" width="52" height="52" rx="13" fill="#FFB0CB" '
-               f'stroke="#A8466B" {garis} transform="rotate(8 40 38)"/>'
-               + _mata(40, 35)
-               + '<path d="M31 53q9 -9 18 0" fill="none" stroke="#3D2F5B" '
-                 'stroke-width="3" stroke-linecap="round"/>')
     elif jenis == "tawa":
         isi = (f'<circle cx="40" cy="40" r="29" fill="#AFCBFF" stroke="#41649C" {garis}/>'
                + _mata(40, 33, tutup=True)
@@ -122,7 +118,7 @@ def _geser(langkah):
     st.session_state["bulan_tampil"] = (total // 12, total % 12 + 1)
 
 
-def kalender(data):
+def kalender(data, mahasiswa=None):
     hari_ini = date.today()
     tahun, bulan = st.session_state.setdefault(
         "bulan_tampil", (hari_ini.year, hari_ini.month))
@@ -134,6 +130,7 @@ def kalender(data):
 
     html = "".join(f"<th>{h[:3]}</th>" for h in HARI)
     html = f"<tr>{html}</tr>"
+    jadwal = jadwal_tampil(data, mahasiswa)
 
     for minggu in calendar.Calendar().monthdatescalendar(tahun, bulan):
         html += "<tr>"
@@ -143,9 +140,10 @@ def kalender(data):
                 continue
 
             isi = f"<b>{tgl.day}</b>"
-            for j in sorted(data["jadwal"], key=lambda x: x.get("mulai", "")):
+            for j in sorted(jadwal, key=lambda x: x.get("mulai", "")):
                 if j.get("hari") == HARI[tgl.weekday()]:
-                    isi += (f'<div class="chip ungu">{escape(j.get("mulai", ""))} '
+                    warna = "pink" if j["ditolak"] else "ungu"
+                    isi += (f'<div class="chip {warna}">{j["tanda"]}{escape(j.get("mulai", ""))} '
                             f'{escape(j.get("mata_kuliah", ""))}</div>')
             for t in data["tugas"]:
                 if t.get("tenggat") == tgl.isoformat():
@@ -174,9 +172,10 @@ def dashboard(data, isian):
         f'{_maskot_banner()}</div>',
         unsafe_allow_html=True)
 
+    kelas = susun(data)["kelas"]
     kartu = [
-        (len(data["mata_kuliah"]), "Mata Kuliah", "#A8E6DA", "kotak"),
-        (len(data["jadwal"]), "Jadwal Kuliah", "#FFC4D8", "lambai"),
+        (len({k["nama"].casefold() for k in kelas}), "Mata Kuliah", "#A8E6DA", "kotak"),
+        (sum(k["hari"] is not None for k in kelas), "Jadwal Kuliah", "#FFC4D8", "lambai"),
         (len(data["tugas"]) - selesai, "Tugas Aktif", "#C3DAFF", "tawa"),
         (selesai, "Tugas Selesai", "#FFE393", "bintang"),
     ]
@@ -189,21 +188,28 @@ def dashboard(data, isian):
     with st.container(border=True):
         isian(data)
 
+    siapa = st.selectbox(
+        "Jadwal milik", ["Semua mahasiswa"] + daftar_mahasiswa(data),
+        key="filter_dashboard")
+    mahasiswa = None if siapa == "Semua mahasiswa" else siapa
+
     utama, samping = st.columns([2.1, 1])
 
     with utama.container(border=True):
-        kalender(data)
+        kalender(data, mahasiswa)
 
     with samping:
         with st.container(border=True):
             st.subheader(f"Jadwal Hari Ini · {nama_hari}")
             hari_itu = sorted(
-                (j for j in data["jadwal"] if j.get("hari") == nama_hari),
+                (j for j in jadwal_tampil(data, mahasiswa) if j.get("hari") == nama_hari),
                 key=lambda x: x.get("mulai", ""))
             if not hari_itu:
                 st.markdown('<div class="kosong-hari">Kosong hari ini ✨</div>',
                             unsafe_allow_html=True)
             for j in hari_itu:
+                if j["ditolak"]:
+                    st.caption("❌ Ditolak:")
                 st.write(f"**{j.get('mulai')}-{j.get('selesai')}** "
                          f"{j.get('mata_kuliah')} ({j.get('ruang') or '-'})")
 
