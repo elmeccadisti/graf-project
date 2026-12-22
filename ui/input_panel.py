@@ -202,25 +202,18 @@ def render_input_panel(tampil_algoritma=True):
                 )
 
                 if tambah:
-                    bersih = nama.strip()
-                    if not bersih:
+                    if not nama.strip():
                         st.error("Nama aktivitas wajib diisi.")
                     elif waktu_selesai <= waktu_mulai:
                         st.error("Waktu selesai harus setelah waktu mulai.")
-                    elif any(
-                        d["name"].casefold() == bersih.casefold()
-                        for d in st.session_state.activities_data
-                    ):
-                        st.error(f"Aktivitas '{bersih}' sudah ada.")
                     else:
                         st.session_state.activities_data.append({
-                            "name": bersih,
+                            "name": nama.strip(),
                             "start": waktu_mulai.strftime("%H:%M"),
                             "end": waktu_selesai.strftime("%H:%M"),
                             "weight": int(bobot),
                         })
                         st.success("Aktivitas berhasil ditambahkan.")
-                        st.rerun()
 
     # ==================================================
     # KOLOM KANAN: IMPOR DATASET & AKSI CEPAT
