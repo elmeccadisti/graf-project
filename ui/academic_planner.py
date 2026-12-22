@@ -1,5 +1,6 @@
-
+import calendar
 from datetime import date, datetime, time, timedelta
+from html import escape
 from uuid import uuid4
 
 import pandas as pd
@@ -23,6 +24,27 @@ HARI = [
     "Sabtu",
     "Minggu",
 ]
+
+
+BULAN = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+]
+
+GAYA_KALENDER = """<style>
+.kalender { overflow-x: auto; }
+.kalender table { width: 100%; min-width: 700px; table-layout: fixed;
+    border-collapse: collapse; background: #FFFFFF; color: #29233F; }
+.kalender th, .kalender td { border: 1px solid #E4E0F0; padding: 6px;
+    vertical-align: top; }
+.kalender td { height: 100px; overflow-wrap: anywhere; }
+.kalender td.kosong { background: #F8F7FC; }
+.kalender td.hari-ini { border: 2px solid #6C5CE7; }
+.kalender .kuliah, .kalender .tugas { border-radius: 6px; padding: 2px 5px;
+    margin-top: 4px; font-size: 0.75rem; }
+.kalender .kuliah { background: #EDE9FF; }
+.kalender .tugas { background: #FFE8F1; }
+</style>"""
 
 
 def _salin_data(data):
@@ -167,10 +189,6 @@ def _dashboard(data):
 
 
 def _halaman_mata_kuliah(data):
-    _judul_halaman(
-        "Mata Kuliah",
-        "Kelola daftar mata kuliah yang sedang kamu ambil.",
-    )
 
     with st.form("form_mata_kuliah", clear_on_submit=True):
         nama = st.text_input("Nama Mata Kuliah")
@@ -271,10 +289,6 @@ def _halaman_mata_kuliah(data):
 
 
 def _halaman_jadwal(data):
-    _judul_halaman(
-        "Jadwal Kuliah",
-        "Atur waktu perkuliahan setiap minggu.",
-    )
 
     daftar_mk = [
         item.get("nama", "")
@@ -386,10 +400,6 @@ def _halaman_jadwal(data):
 
 
 def _halaman_tugas(data):
-    _judul_halaman(
-        "Tugas & Deadline",
-        "Catat tugas, tentukan prioritas, dan pantau progres pengerjaan.",
-    )
 
     daftar_mk = ["Umum"] + [
         item.get("nama", "")
@@ -514,53 +524,78 @@ def _halaman_tugas(data):
 def _halaman_kalender(data):
     _judul_halaman(
         "Kalender Akademik",
-        "Lihat jadwal kuliah dan deadline tugas dalam satu minggu.",
+        "Jadwal kuliah dan deadline tugas dalam satu bulan.",
     )
 
-    tanggal_pilihan = st.date_input(
-        "Pilih tanggal dalam minggu",
-        value=date.today(),
+    hari_ini = date.today()
+    kolom_bulan, kolom_tahun = st.columns(2)
+    bulan = kolom_bulan.selectbox(
+        "Bulan",
+        range(1, 13),
+        index=hari_ini.month - 1,
+        format_func=lambda nomor: BULAN[nomor - 1],
+    )
+    tahun = kolom_tahun.number_input(
+        "Tahun", min_value=2000, max_value=2100, value=hari_ini.year
     )
 
-    awal_minggu = tanggal_pilihan - timedelta(
-        days=tanggal_pilihan.weekday()
-    )
+    kepala = "".join(f"<th>{nama}</th>" for nama in HARI)
+    baris = ""
 
-    for indeks, nama_hari in enumerate(HARI):
-        tanggal = awal_minggu + timedelta(days=indeks)
+    for minggu in calendar.monthcalendar(int(tahun), bulan):
+        sel = ""
 
-        jadwal_hari = [
-            item for item in data["jadwal"]
-            if item.get("hari") == nama_hari
-        ]
-
-        jadwal_hari.sort(key=lambda item: item.get("mulai", ""))
-
-        tugas_hari = [
-            item for item in data["tugas"]
-            if item.get("tenggat") == tanggal.isoformat()
-        ]
-
-        with st.expander(
-            f"{nama_hari}, {tanggal.strftime('%d %B %Y')}",
-            expanded=(tanggal == date.today()),
-        ):
-            if not jadwal_hari and not tugas_hari:
-                st.caption("Tidak ada agenda.")
+        for indeks, nomor in enumerate(minggu):
+            if nomor == 0:
+                sel += '<td class="kosong"></td>'
                 continue
 
-            for item in jadwal_hari:
-                st.write(
-                    f"**{item.get('mulai')}–{item.get('selesai')}** · "
-                    f"{item.get('mata_kuliah')} "
-                    f"(Ruang {item.get('ruang') or '-'})"
-                )
+            tanggal = date(int(tahun), bulan, nomor)
+            isi = f"<b>{nomor}</b>"
 
-            for item in tugas_hari:
-                st.write(
-                    f"📝 **Deadline:** {item.get('nama')} "
-                    f"({item.get('status', 'Belum selesai')})"
+            for item in sorted(
+                (j for j in data["jadwal"] if j.get("hari") == HARI[indeks]),
+                key=lambda j: j.get("mulai", ""),
+            ):
+                teks = escape(
+                    f"{item.get('mulai')}-{item.get('selesai')} "
+                    f"{item.get('mata_kuliah')} ({item.get('ruang') or '-'})"
                 )
+                isi += f'<div class="kuliah">{teks}</div>'
+
+            for item in data["tugas"]:
+                if item.get("tenggat") == tanggal.isoformat():
+                    tanda = "✅" if item.get("status") == "Selesai" else "📝"
+                    isi += (
+                        f'<div class="tugas">{tanda} '
+                        f'{escape(item.get("nama", "Tugas"))}</div>'
+                    )
+
+            kelas = ' class="hari-ini"' if tanggal == hari_ini else ""
+            sel += f"<td{kelas}>{isi}</td>"
+
+        baris += f"<tr>{sel}</tr>"
+
+    st.markdown(
+        f"{GAYA_KALENDER}<div class='kalender'><table>"
+        f"<tr>{kepala}</tr>{baris}</table></div>",
+        unsafe_allow_html=True,
+    )
+    st.caption("Ungu: kuliah (berulang tiap minggu). Merah muda: deadline tugas.")
+
+
+def _halaman_kelola(data):
+    st.title("Kelola Kuliah")
+    tab_mk, tab_jadwal, tab_tugas = st.tabs(
+        ["Mata Kuliah", "Jadwal Kuliah", "Tugas & Deadline"]
+    )
+
+    with tab_mk:
+        _halaman_mata_kuliah(data)
+    with tab_jadwal:
+        _halaman_jadwal(data)
+    with tab_tugas:
+        _halaman_tugas(data)
 
 
 def render_academic_planner():
@@ -573,14 +608,12 @@ def render_academic_planner():
         "Navigasi Planner",
         [
             "Dashboard",
-            "Mata Kuliah",
-            "Jadwal Kuliah",
-            "Tugas & Deadline",
+            "Kelola Kuliah",
             "Kalender",
         ],
         key="navigasi_academic_planner",
     )
-    
+
     if not sinkronkan_data(_salin_data):
         return
 
@@ -588,11 +621,7 @@ def render_academic_planner():
 
     if menu == "Dashboard":
         _dashboard(data)
-    elif menu == "Mata Kuliah":
-        _halaman_mata_kuliah(data)
-    elif menu == "Jadwal Kuliah":
-        _halaman_jadwal(data)
-    elif menu == "Tugas & Deadline":
-        _halaman_tugas(data)
+    elif menu == "Kelola Kuliah":
+        _halaman_kelola(data)
     elif menu == "Kalender":
         _halaman_kalender(data)
