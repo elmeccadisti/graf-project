@@ -153,7 +153,7 @@ def _muat_dataset_contoh():
     return pd.read_csv(file_csv)
 
 
-def render_input_panel():
+def render_input_panel(tampil_algoritma=True):
     """
     Menampilkan panel input aktivitas langsung di halaman utama.
 
@@ -202,18 +202,25 @@ def render_input_panel():
                 )
 
                 if tambah:
-                    if not nama.strip():
+                    bersih = nama.strip()
+                    if not bersih:
                         st.error("Nama aktivitas wajib diisi.")
                     elif waktu_selesai <= waktu_mulai:
                         st.error("Waktu selesai harus setelah waktu mulai.")
+                    elif any(
+                        d["name"].casefold() == bersih.casefold()
+                        for d in st.session_state.activities_data
+                    ):
+                        st.error(f"Aktivitas '{bersih}' sudah ada.")
                     else:
                         st.session_state.activities_data.append({
-                            "name": nama.strip(),
+                            "name": bersih,
                             "start": waktu_mulai.strftime("%H:%M"),
                             "end": waktu_selesai.strftime("%H:%M"),
                             "weight": int(bobot),
                         })
                         st.success("Aktivitas berhasil ditambahkan.")
+                        st.rerun()
 
     # ==================================================
     # KOLOM KANAN: IMPOR DATASET & AKSI CEPAT
@@ -339,11 +346,12 @@ def render_input_panel():
             st.error(f"Validasi aktivitas: {error}")
             aktivitas = []
 
-        pilihan_label = st.selectbox(
-            "Pilih Algoritma Penjadwalan",
-            options=list(PILIHAN_ALGORITMA.keys()),
-        )
-
-        pilihan_algoritma = PILIHAN_ALGORITMA[pilihan_label]
+        pilihan_algoritma = None
+        if tampil_algoritma:
+            pilihan_label = st.selectbox(
+                "Pilih Algoritma Penjadwalan",
+                options=list(PILIHAN_ALGORITMA.keys()),
+            )
+            pilihan_algoritma = PILIHAN_ALGORITMA[pilihan_label]
 
     return aktivitas, pilihan_algoritma
