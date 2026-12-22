@@ -4,7 +4,7 @@ from uuid import uuid4
 import pandas as pd
 import streamlit as st
 
-from ui.dashboard import GAYA, dashboard, kalender
+from ui.dashboard import dashboard
 from ui.penyimpanan import sinkronkan_data
 
 
@@ -404,7 +404,7 @@ def _halaman_tugas(data):
 
 
 def _halaman_kelola(data):
-    st.title("Kelola Kuliah")
+    st.subheader("Isi Data Kuliah")
     halaman = {
         "Mata Kuliah": _halaman_mata_kuliah,
         "Jadwal Kuliah": _halaman_jadwal,
@@ -417,17 +417,9 @@ def _halaman_kelola(data):
     halaman[bagian](data)
 
 
-def render_academic_planner(menu):
-    """Menampilkan halaman akademik sesuai menu yang dipilih."""
+def render_academic_planner():
+    """Menampilkan dashboard akademik: ringkasan, isian, lalu kalender."""
     if not sinkronkan_data(_salin_data):
         return
 
-    data = _salin_data(st.session_state["academic_data"])
-
-    if menu == "Dashboard Akademik":
-        dashboard(data)
-    elif menu == "Kelola Kuliah":
-        _halaman_kelola(data)
-    elif menu == "Kalender":
-        st.markdown(GAYA, unsafe_allow_html=True)
-        kalender(data)
+    dashboard(_salin_data(st.session_state["academic_data"]), _halaman_kelola)
