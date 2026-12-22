@@ -239,8 +239,9 @@ def halaman_greedy():
     # Pakai GAYA yang sama persis dengan Dashboard Akademik
     st.markdown(GAYA + GAYA_GREEDY, unsafe_allow_html=True)
 
-    if not sinkronkan_data(_salin_kuliah):
-        return
+    if "academic_data" not in st.session_state:
+        if not sinkronkan_data(_salin_kuliah):
+            return
 
     sumber = st.radio(
         "Sumber data", ["Jadwal Kuliah", "Input manual"],
