@@ -153,7 +153,14 @@ def _muat_dataset_contoh():
     return pd.read_csv(file_csv)
 
 
-def render_input_panel(tampil_algoritma=True):
+def cari_bentrok(daftar, mulai, selesai):
+    """Kegiatan pertama yang waktunya beririsan dengan mulai-selesai, atau None."""
+    awal, akhir = mulai.strftime("%H:%M"), selesai.strftime("%H:%M")
+    return next(
+        (d for d in daftar if awal < d["end"] and d["start"] < akhir), None)
+
+
+def render_input_panel(tampil_algoritma=True, kuliah=()):
     """
     Menampilkan panel input aktivitas langsung di halaman utama.
 
@@ -202,18 +209,33 @@ def render_input_panel(tampil_algoritma=True):
                 )
 
                 if tambah:
-                    if not nama.strip():
+                    bersih = nama.strip()
+                    if not bersih:
                         st.error("Nama aktivitas wajib diisi.")
                     elif waktu_selesai <= waktu_mulai:
                         st.error("Waktu selesai harus setelah waktu mulai.")
+                    elif any(
+                        d["name"].casefold() == bersih.casefold()
+                        for d in st.session_state.activities_data
+                    ):
+                        st.error(f"Aktivitas '{bersih}' sudah ada.")
+                    elif lawan := cari_bentrok(
+                        st.session_state.activities_data + list(kuliah),
+                        waktu_mulai, waktu_selesai
+                    ):
+                        st.error(
+                            f"Bertabrakan dengan '{lawan['name']}' "
+                            f"({lawan['start']}-{lawan['end']}). Silakan ganti jamnya."
+                        )
                     else:
                         st.session_state.activities_data.append({
-                            "name": nama.strip(),
+                            "name": bersih,
                             "start": waktu_mulai.strftime("%H:%M"),
                             "end": waktu_selesai.strftime("%H:%M"),
                             "weight": int(bobot),
                         })
                         st.success("Aktivitas berhasil ditambahkan.")
+                        st.rerun()
 
     # ==================================================
     # KOLOM KANAN: IMPOR DATASET & AKSI CEPAT
@@ -334,6 +356,18 @@ def render_input_panel(tampil_algoritma=True):
                 }
                 for a in aktivitas
             ]
+
+            bentrok = [
+                f"'{a.name}' dan '{b.name}'"
+                for i, a in enumerate(aktivitas)
+                for b in aktivitas[i + 1:]
+                if a.conflicts_with(b)
+            ]
+            if bentrok:
+                st.warning(
+                    "Ada kegiatan yang bertabrakan, silakan ganti jamnya: "
+                    + ", ".join(bentrok[:5])
+                )
 
         except Exception as error:
             st.error(f"Validasi aktivitas: {error}")
