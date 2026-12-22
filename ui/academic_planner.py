@@ -5,7 +5,7 @@ from uuid import uuid4
 import pandas as pd
 import streamlit as st
 
-from ui.browser_storage import baca_data, simpan_data
+from ui.penyimpanan import sinkronkan_data
 
 
 DATA_KOSONG = {
@@ -50,72 +50,15 @@ def _salin_data(data):
 
 
 def _simpan(data):
-    """Menyimpan data ke Local Storage dan memperbarui cache sesi."""
-    data_valid = _salin_data(data)
-
-    try:
-        berhasil = simpan_data(data_valid)
-    except Exception as error:
-        st.error(f"Gagal menyimpan data: {error}")
-        return False
-
-    if berhasil:
-        st.session_state["academic_data"] = data_valid
-        st.success("Perubahan berhasil dikirim ke penyimpanan browser.")
-        return True
-
-    st.error("Data gagal dikirim ke penyimpanan browser.")
-    return False
+    """Menyimpan ke sesi; penulisan ke browser dilakukan sinkronkan_data."""
+    st.session_state["academic_data"] = _salin_data(data)
+    return True
 
 
 def _format_tanggal(nilai):
     if isinstance(nilai, date):
         return nilai.isoformat()
     return str(nilai)
-
-
-def _ambil_data():
-    if "academic_data" not in st.session_state:
-        st.session_state["academic_data"] = None
-
-    return st.session_state["academic_data"]
-
-
-def _muat_data_browser():
-    """Memuat data dari Local Storage browser."""
-    try:
-        data = baca_data()
-
-        if data is None:
-            st.session_state["academic_data"] = _salin_data({})
-            st.info(
-                "Belum ada data tersimpan. Kamu bisa mulai menambahkan "
-                "mata kuliah, jadwal, dan tugas."
-            )
-        else:
-            st.session_state["academic_data"] = _salin_data(data)
-            st.success("Data dari browser berhasil dimuat.")
-
-    except Exception as error:
-        st.error(f"Gagal membaca data browser: {error}")
-
-
-def _pastikan_data():
-    data = _ambil_data()
-
-    if data is None:
-        st.warning(
-            "Muat data browser terlebih dahulu agar data lama tidak "
-            "tertimpa."
-        )
-
-        if st.button("Muat Data dari Browser", type="primary"):
-            _muat_data_browser()
-            st.rerun()
-
-        return None
-
-    return _salin_data(data)
 
 
 def _judul_halaman(judul, deskripsi):
@@ -626,13 +569,6 @@ def render_academic_planner():
     st.sidebar.title("Schedulify")
     st.sidebar.caption("Academic Planner")
 
-    if st.sidebar.button(
-        "Muat Ulang Data Browser",
-        use_container_width=True,
-    ):
-        _muat_data_browser()
-        st.rerun()
-
     menu = st.sidebar.radio(
         "Navigasi Planner",
         [
@@ -644,11 +580,11 @@ def render_academic_planner():
         ],
         key="navigasi_academic_planner",
     )
-
-    data = _pastikan_data()
-
-    if data is None:
+    
+    if not sinkronkan_data(_salin_data):
         return
+
+    data = _salin_data(st.session_state["academic_data"])
 
     if menu == "Dashboard":
         _dashboard(data)
