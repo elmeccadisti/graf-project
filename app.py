@@ -112,41 +112,10 @@ selesai = sum(t.get("status") == "Selesai" for t in data["tugas"])
 
 
 # ==================================================
-# 4. HERO BANNER + 4 KARTU KPI RINGKASAN
+# 4. PILIH KATEGORI SEBELUM MENGISI
 # ==================================================
 
-kiri, kanan = st.columns([1, 1])
-kiri.markdown(
-    '<div class="hero"><div><div class="judul">DASHBOARD<br>SCHEDULIFY</div>'
-    '<p>Kelola kuliah, tugas & kegiatan harianmu</p></div>'
-    f'{_maskot_banner()}</div>',
-    unsafe_allow_html=True,
-)
-
-kelas = susun(data)["kelas"]
-kartu = [
-    (len({k["nama"].casefold() for k in kelas}), "Mata Kuliah", "#A8E6DA", "kotak"),
-    (sum(k["hari"] is not None for k in kelas), "Jadwal Kuliah", "#FFC4D8", "lambai"),
-    (len(data["tugas"]) - selesai, "Tugas Aktif", "#C3DAFF", "tawa"),
-    (selesai, "Tugas Selesai", "#FFE393", "bintang"),
-]
-kanan.markdown(
-    '<div class="grid">'
-    + "".join(
-        f'<div class="kartu" style="background:{w}"><div><b>{n}</b>{label}</div>'
-        f'{_maskot_kartu(jenis)}</div>'
-        for n, label, w, jenis in kartu
-    )
-    + "</div>",
-    unsafe_allow_html=True,
-)
-
-
-# ==================================================
-# 5. PILIH KATEGORI SEBELUM MENGISI
-# ==================================================
-
-st.markdown("### Mau jadwalkan apa hari ini?")
+st.markdown("**Mau jadwalkan apa hari ini?**")
 kategori = st.radio(
     "Pilih jenis penjadwalan",
     ["Akademik", "Non-Akademik (Penjadwalan Greedy)"],
@@ -155,7 +124,38 @@ kategori = st.radio(
     label_visibility="collapsed",
 )
 
+
+# ==================================================
+# 5. KONTEN SESUAI KATEGORI (1 HERO SAJA)
+# ==================================================
+
 if kategori == "Akademik":
+    kiri, kanan = st.columns([1, 1])
+    kiri.markdown(
+        '<div class="hero"><div><div class="judul">DASHBOARD<br>AKADEMIK</div>'
+        '<p>Ringkasan kuliah & tugasmu</p></div>'
+        f'{_maskot_banner()}</div>',
+        unsafe_allow_html=True,
+    )
+
+    kelas = susun(data)["kelas"]
+    kartu = [
+        (len({k["nama"].casefold() for k in kelas}), "Mata Kuliah", "#A8E6DA", "kotak"),
+        (sum(k["hari"] is not None for k in kelas), "Jadwal Kuliah", "#FFC4D8", "lambai"),
+        (len(data["tugas"]) - selesai, "Tugas Aktif", "#C3DAFF", "tawa"),
+        (selesai, "Tugas Selesai", "#FFE393", "bintang"),
+    ]
+    kanan.markdown(
+        '<div class="grid">'
+        + "".join(
+            f'<div class="kartu" style="background:{w}"><div><b>{n}</b>{label}</div>'
+            f'{_maskot_kartu(jenis)}</div>'
+            for n, label, w, jenis in kartu
+        )
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+
     with st.container(border=True):
         _halaman_kelola(data)
 else:
