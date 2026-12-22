@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<script>
+const KUNCI = "schedulify_academic_planner_v1";
+const kirim = (type, isi) =>
+  window.parent.postMessage({ isStreamlitMessage: true, type, ...isi }, "*");
+
+window.addEventListener("message", (event) => {
+  if (event.data.type !== "streamlit:render") return;
+  const baru = event.data.args.data;
+  let hasil;
+  try {
+    if (baru !== null) localStorage.setItem(KUNCI, baru);
+    hasil = { data: localStorage.getItem(KUNCI), gagal: false };
+  } catch (e) {
+    hasil = { data: null, gagal: true };
+  }
+  kirim("streamlit:setComponentValue", { value: hasil, dataType: "json" });
+});
+
+kirim("streamlit:componentReady", { apiVersion: 1 });
+kirim("streamlit:setFrameHeight", { height: 0 });
+</script>
