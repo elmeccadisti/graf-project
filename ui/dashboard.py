@@ -6,7 +6,7 @@ from html import escape
 
 import streamlit as st
 
-from ui.jadwal_greedy import jadwal_tampil
+from ui.jadwal_greedy import daftar_mahasiswa, jadwal_tampil, susun
 
 BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
          "Agustus", "September", "Oktober", "November", "Desember"]
@@ -118,7 +118,7 @@ def _geser(langkah):
     st.session_state["bulan_tampil"] = (total // 12, total % 12 + 1)
 
 
-def kalender(data):
+def kalender(data, mahasiswa=None):
     hari_ini = date.today()
     tahun, bulan = st.session_state.setdefault(
         "bulan_tampil", (hari_ini.year, hari_ini.month))
@@ -130,7 +130,7 @@ def kalender(data):
 
     html = "".join(f"<th>{h[:3]}</th>" for h in HARI)
     html = f"<tr>{html}</tr>"
-    jadwal = jadwal_tampil(data)
+    jadwal = jadwal_tampil(data, mahasiswa)
 
     for minggu in calendar.Calendar().monthdatescalendar(tahun, bulan):
         html += "<tr>"
@@ -177,9 +177,10 @@ def dashboard(data):
         f'{_maskot_banner()}</div>',
         unsafe_allow_html=True)
 
+    kelas = susun(data)["kelas"]
     kartu = [
-        (len(data["mata_kuliah"]), "Mata Kuliah", "#A8E6DA", "kotak"),
-        (len(data["jadwal"]), "Jadwal Kuliah", "#FFC4D8", "lambai"),
+        (len({k["nama"].casefold() for k in kelas}), "Mata Kuliah", "#A8E6DA", "kotak"),
+        (sum(k["hari"] is not None for k in kelas), "Jadwal Kuliah", "#FFC4D8", "lambai"),
         (len(data["tugas"]) - selesai, "Tugas Aktif", "#C3DAFF", "tawa"),
         (selesai, "Tugas Selesai", "#FFE393", "bintang"),
     ]
@@ -188,16 +189,21 @@ def dashboard(data):
         f'{_maskot_kartu(jenis)}</div>'
         for n, label, w, jenis in kartu) + "</div>", unsafe_allow_html=True)
 
+    siapa = st.selectbox(
+        "Jadwal milik", ["Semua mahasiswa"] + daftar_mahasiswa(data),
+        key="filter_dashboard")
+    mahasiswa = None if siapa == "Semua mahasiswa" else siapa
+
     utama, samping = st.columns([2.1, 1])
 
     with utama.container(border=True):
-        kalender(data)
+        kalender(data, mahasiswa)
 
     with samping:
         with st.container(border=True):
             st.subheader(f"Jadwal Hari Ini · {nama_hari}")
             hari_itu = sorted(
-                (j for j in jadwal_tampil(data) if j.get("hari") == nama_hari),
+                (j for j in jadwal_tampil(data, mahasiswa) if j.get("hari") == nama_hari),
                 key=lambda x: x.get("mulai", ""))
             if not hari_itu:
                 st.markdown('<div class="kosong-hari">Kosong hari ini ✨</div>',

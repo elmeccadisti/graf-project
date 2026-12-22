@@ -153,6 +153,13 @@ def _muat_dataset_contoh():
     return pd.read_csv(file_csv)
 
 
+def cari_bentrok(daftar, mulai, selesai):
+    """Kegiatan pertama yang waktunya beririsan dengan mulai-selesai, atau None."""
+    awal, akhir = mulai.strftime("%H:%M"), selesai.strftime("%H:%M")
+    return next(
+        (d for d in daftar if awal < d["end"] and d["start"] < akhir), None)
+
+
 def render_input_panel(tampil_algoritma=True):
     """
     Menampilkan panel input aktivitas langsung di halaman utama.
@@ -212,6 +219,13 @@ def render_input_panel(tampil_algoritma=True):
                         for d in st.session_state.activities_data
                     ):
                         st.error(f"Aktivitas '{bersih}' sudah ada.")
+                    elif lawan := cari_bentrok(
+                        st.session_state.activities_data, waktu_mulai, waktu_selesai
+                    ):
+                        st.error(
+                            f"Bertabrakan dengan '{lawan['name']}' "
+                            f"({lawan['start']}-{lawan['end']}). Silakan ganti jamnya."
+                        )
                     else:
                         st.session_state.activities_data.append({
                             "name": bersih,
@@ -341,6 +355,18 @@ def render_input_panel(tampil_algoritma=True):
                 }
                 for a in aktivitas
             ]
+
+            bentrok = [
+                f"'{a.name}' dan '{b.name}'"
+                for i, a in enumerate(aktivitas)
+                for b in aktivitas[i + 1:]
+                if a.conflicts_with(b)
+            ]
+            if bentrok:
+                st.warning(
+                    "Ada kegiatan yang bertabrakan, silakan ganti jamnya: "
+                    + ", ".join(bentrok[:5])
+                )
 
         except Exception as error:
             st.error(f"Validasi aktivitas: {error}")

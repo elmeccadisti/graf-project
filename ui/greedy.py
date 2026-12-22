@@ -12,12 +12,13 @@ from core.algorithms import (
     welsh_powell_coloring,
 )
 from ui.dashboard import GAYA, HARI, _maskot_banner, _maskot_kartu
-from ui.jadwal_greedy import aktivitas_hari, jadwal_tampil, status, susun
+from ui.jadwal_greedy import aktivitas_hari, daftar_mahasiswa, jadwal_tampil
 from ui.penyimpanan import sinkronkan_data
 from ui.input_panel import (
     _format_waktu,
     _muat_dataset_contoh,
     _validasi_dan_buat_aktivitas,
+    cari_bentrok,
     render_input_panel,
 )
 
@@ -252,20 +253,15 @@ def halaman_greedy():
 
     if dari_kuliah:
         with bawah:
-            hari = st.selectbox(
+            data = st.session_state["academic_data"]
+            k1, k2 = st.columns(2)
+            siapa = k1.selectbox("Mahasiswa", daftar_mahasiswa(data), key="mhs_greedy")
+            hari = k2.selectbox(
                 "Hari", HARI, index=pd.Timestamp.now(tz="Asia/Jakarta").weekday(),
                 key="hari_greedy",
             )
-            data = st.session_state["academic_data"]
-            aktivitas = aktivitas_hari(jadwal_tampil(data), hari)
-            for b in susun(data):
-                item = b["item"]
-                if status(b) != "✅ Sesuai" and hari in (item.get("hari"), b["hari"]):
-                    tujuan = f" ke {b['hari']}" if b["hari"] else ""
-                    st.caption(
-                        f"{status(b)}{tujuan}: {item.get('mata_kuliah')} "
-                        f"{item.get('mulai')}-{item.get('selesai')}. {b['alasan']}."
-                    )
+            aktivitas = (aktivitas_hari(jadwal_tampil(data, siapa), hari)
+                         if siapa else [])
     else:
         with bawah:
             with st.expander("Kelola data kegiatan (form, impor CSV/JSON, edit tabel, reset)"):
@@ -309,6 +305,10 @@ def halaman_greedy():
                                 st.session_state["pesan_tambah"] = "Jam selesai harus setelah jam mulai."
                             elif any(d["name"].casefold() == bersih.casefold() for d in daftar):
                                 st.session_state["pesan_tambah"] = f"Kegiatan '{bersih}' sudah ada."
+                            elif lawan := cari_bentrok(daftar, b_mulai, b_selesai):
+                                st.session_state["pesan_tambah"] = (
+                                    f"Bertabrakan dengan '{lawan['name']}' "
+                                    f"({lawan['start']}-{lawan['end']}). Silakan ganti jamnya.")
                             else:
                                 daftar.append({
                                     "name": bersih,
