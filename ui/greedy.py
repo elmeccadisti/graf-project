@@ -1,4 +1,4 @@
-"""Tampilan halaman Penjadwalan Greedy (ukuran & tema identik dengan Dashboard Akademik)."""
+"""Tampilan halaman Penjadwalan Greedy (khusus kegiatan Non-Akademik / Input Manual)."""
 from html import escape
 
 import pandas as pd
@@ -11,14 +11,10 @@ from core.algorithms import (
     interval_partitioning,
     welsh_powell_coloring,
 )
-from ui.dashboard import GAYA, HARI, _maskot_banner, _maskot_kartu
-from ui.jadwal_greedy import aktivitas_hari, daftar_mahasiswa, jadwal_tampil
-from ui.penyimpanan import sinkronkan_data
 from ui.input_panel import (
     _format_waktu,
     _muat_dataset_contoh,
     _validasi_dan_buat_aktivitas,
-    cari_bentrok,
     render_input_panel,
 )
 
@@ -30,7 +26,6 @@ ALGORITMA = {
     "Welsh-Powell": welsh_powell_coloring,
 }
 
-# CSS khusus Timeline, Donat, dan Langkah (Hero & Kartu KPI memakai GAYA dari ui.dashboard)
 GAYA_GREEDY = """<style>
 .tl { overflow-x:auto; padding-top:0.25rem; }
 .tl-isi { min-width:580px; }
@@ -71,28 +66,6 @@ GAYA_GREEDY = """<style>
   font-size:.82rem; font-weight:600; color:#29233F;
 }
 </style>"""
-
-
-def _hitung_stat(hasil):
-    """Hitung ringkasan statistik langsung dari ScheduleResult."""
-    if not hasil:
-        return {
-            "diterima": 0,
-            "ditolak": 0,
-            "durasi_menit": 0,
-            "utilisasi": 0.0,
-        }
-    semua = hasil.accepted + hasil.rejected
-    durasi = sum(a.duration for a in hasil.accepted)
-    rentang = (max(a.end for a in semua) - min(a.start for a in semua)) if semua else 0
-    jml_ruang = len(set(hasil.rooms.values())) if hasil.rooms else 1
-    kapasitas = rentang * jml_ruang
-    return {
-        "diterima": len(hasil.accepted),
-        "ditolak": len(hasil.rejected),
-        "durasi_menit": durasi,
-        "utilisasi": (durasi / kapasitas * 100) if kapasitas else 0.0,
-    }
 
 
 def _simpan_kegiatan(aktivitas):
@@ -150,27 +123,6 @@ def _timeline(hasil):
     st.markdown(f'<div class="tl"><div class="tl-isi">{html}</div></div>', unsafe_allow_html=True)
 
 
-def _kartu(tempat, stat):
-    jam = stat["durasi_menit"] / 60
-    teks_jam = f"{jam:g} Jam" if jam == round(jam, 1) else f"{jam:.1f} Jam"
-    daftar = [
-        (stat["diterima"], "Diterima", "#A8E6DA", "kotak"),
-        (stat["ditolak"], "Ditolak", "#FFC4D8", "lambai"),
-        (teks_jam, "Durasi Terpakai", "#C3DAFF", "tawa"),
-        (f"{stat['utilisasi']:.0f}%", "Utilisasi", "#FFE393", "bintang"),
-    ]
-    tempat.markdown(
-        '<div class="grid">'
-        + "".join(
-            f'<div class="kartu" style="background:{w}"><div><b>{n}</b>{label}</div>'
-            f'{_maskot_kartu(jenis)}</div>'
-            for n, label, w, jenis in daftar
-        )
-        + "</div>",
-        unsafe_allow_html=True,
-    )
-
-
 def _samping(hasil, nama_algoritma):
     if not hasil:
         with st.container(border=True):
@@ -186,7 +138,7 @@ def _samping(hasil, nama_algoritma):
             )
         with st.container(border=True):
             st.subheader("Alasan per Langkah")
-            st.info("Tambahkan data untuk melihat langkah keputusan.")
+            st.info("Klik **＋ Tambah** atau **Load Contoh** untuk melihat langkah keputusan.")
         return
 
     terima, tolak = len(hasil.accepted), len(hasil.rejected)
@@ -223,96 +175,19 @@ def _samping(hasil, nama_algoritma):
                 st.write(f"{ikon} **Langkah {nomor}.** {s.reason}")
 
 
-def _salin_kuliah(data):
-    """Menyalin data tersimpan dari browser dengan struktur yang lengkap."""
-    data = data if isinstance(data, dict) else {}
-    hasil = {
-        kunci: [dict(i) for i in data.get(kunci, []) if isinstance(i, dict)]
-        for kunci in ("mata_kuliah", "jadwal", "tugas")
-    }
-    if isinstance(data.get("pengaturan"), dict):
-        hasil["pengaturan"] = dict(data["pengaturan"])
-    return hasil
-
-
 def halaman_greedy():
-    # Pakai GAYA yang sama persis dengan Dashboard Akademik
-    st.markdown(GAYA + GAYA_GREEDY, unsafe_allow_html=True)
-
-    if "academic_data" not in st.session_state:
-        if not sinkronkan_data(_salin_kuliah):
-            return
-
-    sumber = st.radio(
-        "Sumber data", ["Jadwal Kuliah", "Input manual"],
-        horizontal=True, key="sumber_greedy",
-    )
-    dari_kuliah = sumber == "Jadwal Kuliah"
-
-    # Jadwal kuliah yang tidak boleh ditabrak oleh kegiatan input manual.
-    kuliah = []
-    tersimpan = st.session_state["academic_data"]
-    if not dari_kuliah and daftar_mahasiswa(tersimpan):
-        k1, k2 = st.columns(2)
-        pemilik = k1.selectbox(
-            "Kegiatan milik", daftar_mahasiswa(tersimpan), key="mhs_manual")
-        hari_manual = k2.selectbox(
-            "Hari kegiatan", HARI,
-            index=pd.Timestamp.now(tz="Asia/Jakarta").weekday(), key="hari_manual")
-        kuliah = [
-            {"name": f"Kuliah {j['mata_kuliah']}", "start": j["mulai"], "end": j["selesai"]}
-            for j in jadwal_tampil(tersimpan, pemilik)
-            if j["hari"] == hari_manual and not j["ditolak"]
-        ]
-        st.caption(
-            f"Kuliah {pemilik} hari {hari_manual}: "
-            + (", ".join(f"{k['name']} ({k['start']}-{k['end']})" for k in kuliah)
-               or "tidak ada"))
+    """Menampilkan penjadwalan non-akademik (input manual) tanpa opsi Jadwal Kuliah."""
+    st.markdown(GAYA_GREEDY, unsafe_allow_html=True)
 
     atas = st.container()
     bawah = st.container()
 
-    if dari_kuliah:
-        with bawah:
-            data = st.session_state["academic_data"]
-            k1, k2 = st.columns(2)
-            siapa = k1.selectbox("Mahasiswa", daftar_mahasiswa(data), key="mhs_greedy")
-            hari = k2.selectbox(
-                "Hari", HARI, index=pd.Timestamp.now(tz="Asia/Jakarta").weekday(),
-                key="hari_greedy",
-            )
-            aktivitas = (aktivitas_hari(jadwal_tampil(data, siapa), hari)
-                         if siapa else [])
-    else:
-        with bawah:
-            with st.expander("Kelola data kegiatan (form, impor CSV/JSON, edit tabel, reset)"):
-                aktivitas, _ = render_input_panel(tampil_algoritma=False, kuliah=kuliah)
-
-    # Cek juga kegiatan dari tabel, impor file, atau Load Contoh.
-    tabrakan = [
-        f"'{a.name}' dengan {k['name']} ({k['start']}-{k['end']})"
-        for a in aktivitas
-        for k in kuliah
-        if _format_waktu(a.start) < k["end"] and k["start"] < _format_waktu(a.end)
-    ]
-    if tabrakan:
-        st.warning(
-            "Kegiatan menabrak jadwal kuliah, silakan ganti jamnya: "
-            + ", ".join(tabrakan[:5]))
+    with bawah:
+        with st.expander("Kelola data kegiatan (form, impor CSV/JSON, edit tabel, reset)"):
+            aktivitas, _ = render_input_panel(tampil_algoritma=False)
 
     with atas:
-        # Rasio [1, 1] sama persis dengan ui/dashboard.py
-        kiri, kanan = st.columns([1, 1])
-        kiri.markdown(
-            '<div class="hero"><div><div class="judul">PENJADWALAN<br>GREEDY</div>'
-            '<p>Greedy Earliest Finish Time & Teori Graf</p></div>'
-            f'{_maskot_banner()}</div>',
-            unsafe_allow_html=True,
-        )
-        tempat_kartu = kanan.empty()
-
-        # Rasio [2.1, 1] sama persis dengan ui/dashboard.py
-        utama, samping = st.columns([2.1, 1])
+        utama, samping = st.columns([2.1, 1], gap="medium")
         with utama.container(border=True):
             judul, pilih, tambah, contoh = st.columns([1.6, 1.25, 0.95, 1.15])
             judul.subheader("Timeline Jadwal")
@@ -322,41 +197,36 @@ def halaman_greedy():
                 label_visibility="collapsed",
                 key="algoritma_greedy",
             )
-            if not dari_kuliah:
-                with tambah.popover("＋ Tambah", use_container_width=True):
-                    with st.form("form_cepat", clear_on_submit=True):
-                        b_nama = st.text_input("Nama Kegiatan", placeholder="Mis. Rapat Tim")
-                        b_mulai = st.time_input("Mulai", pd.Timestamp("09:00").time())
-                        b_selesai = st.time_input("Selesai", pd.Timestamp("10:00").time())
-                        simpan = st.form_submit_button("Simpan", type="primary", use_container_width=True)
-                        if simpan:
-                            daftar = st.session_state.setdefault("activities_data", [])
-                            bersih = b_nama.strip()
-                            if not bersih:
-                                st.session_state["pesan_tambah"] = "Nama kegiatan wajib diisi."
-                            elif b_selesai <= b_mulai:
-                                st.session_state["pesan_tambah"] = "Jam selesai harus setelah jam mulai."
-                            elif any(d["name"].casefold() == bersih.casefold() for d in daftar):
-                                st.session_state["pesan_tambah"] = f"Kegiatan '{bersih}' sudah ada."
-                            elif lawan := cari_bentrok(daftar + kuliah, b_mulai, b_selesai):
-                                st.session_state["pesan_tambah"] = (
-                                    f"Bertabrakan dengan '{lawan['name']}' "
-                                    f"({lawan['start']}-{lawan['end']}). Silakan ganti jamnya.")
-                            else:
-                                daftar.append({
-                                    "name": bersih,
-                                    "start": b_mulai.strftime("%H:%M"),
-                                    "end": b_selesai.strftime("%H:%M"),
-                                    "weight": 1,
-                                })
-                                st.rerun()
+            with tambah.popover("＋ Tambah", use_container_width=True):
+                with st.form("form_cepat", clear_on_submit=True):
+                    b_nama = st.text_input("Nama Kegiatan", placeholder="Mis. Rapat UKM")
+                    b_mulai = st.time_input("Mulai", pd.Timestamp("09:00").time())
+                    b_selesai = st.time_input("Selesai", pd.Timestamp("10:00").time())
+                    simpan = st.form_submit_button("Simpan", type="primary", use_container_width=True)
+                    if simpan:
+                        daftar = st.session_state.setdefault("activities_data", [])
+                        bersih = b_nama.strip()
+                        if not bersih:
+                            st.session_state["pesan_tambah"] = "Nama kegiatan wajib diisi."
+                        elif b_selesai <= b_mulai:
+                            st.session_state["pesan_tambah"] = "Jam selesai harus setelah jam mulai."
+                        elif any(d["name"].casefold() == bersih.casefold() for d in daftar):
+                            st.session_state["pesan_tambah"] = f"Kegiatan '{bersih}' sudah ada."
+                        else:
+                            daftar.append({
+                                "name": bersih,
+                                "start": b_mulai.strftime("%H:%M"),
+                                "end": b_selesai.strftime("%H:%M"),
+                                "weight": 1,
+                            })
+                            st.rerun()
 
-                contoh.button(
-                    "↻ Load Contoh",
-                    on_click=_muat_contoh,
-                    key="contoh_cepat",
-                    use_container_width=True,
-                )
+            contoh.button(
+                "↻ Load Contoh",
+                on_click=_muat_contoh,
+                key="contoh_cepat",
+                use_container_width=True,
+            )
 
             if "pesan_tambah" in st.session_state:
                 st.error(st.session_state.pop("pesan_tambah"))
@@ -371,13 +241,7 @@ def halaman_greedy():
             if hasil:
                 _timeline(hasil)
             else:
-                st.info(
-                    "Belum ada jadwal kuliah di hari ini. Isi lewat menu Kelola Kuliah."
-                    if dari_kuliah else
-                    "Belum ada kegiatan. Klik **＋ Tambah** atau **Load Contoh** untuk mencoba."
-                )
-
-        _kartu(tempat_kartu, _hitung_stat(hasil))
+                st.info("Belum ada kegiatan. Klik **＋ Tambah** atau **Load Contoh** untuk mencoba.")
 
         with samping:
             _samping(hasil, nama_algoritma)
