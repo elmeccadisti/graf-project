@@ -100,6 +100,12 @@ def _maskot_kartu(jenis):
                '<path d="M22 42Q6 36 8 18M8 18l-5 -7M8 18l1 -10M8 18l8 -7" '
                'fill="none" stroke="#A8466B" stroke-width="3.5" stroke-linecap="round"/>'
                + _mata(48, 36) + _senyum(48, 48))
+    elif jenis == "sedih":
+        isi = (f'<rect x="14" y="12" width="52" height="52" rx="13" fill="#FFB0CB" '
+               f'stroke="#A8466B" {garis} transform="rotate(8 40 38)"/>'
+               + _mata(40, 35)
+               + '<path d="M31 53q9 -9 18 0" fill="none" stroke="#3D2F5B" '
+                 'stroke-width="3" stroke-linecap="round"/>')
     elif jenis == "tawa":
         isi = (f'<circle cx="40" cy="40" r="29" fill="#AFCBFF" stroke="#41649C" {garis}/>'
                + _mata(40, 33, tutup=True)
@@ -155,12 +161,7 @@ def kalender(data):
                 unsafe_allow_html=True)
 
 
-def _ke_tugas():
-    st.session_state["halaman"] = "Kelola Kuliah"
-    st.session_state["bagian_kelola"] = "Tugas & Deadline"
-
-
-def dashboard(data):
+def dashboard(data, isian):
     st.markdown(GAYA, unsafe_allow_html=True)
     hari_ini = date.today()
     nama_hari = HARI[hari_ini.weekday()]
@@ -183,6 +184,10 @@ def dashboard(data):
         f'<div class="kartu" style="background:{w}"><div><b>{n}</b>{label}</div>'
         f'{_maskot_kartu(jenis)}</div>'
         for n, label, w, jenis in kartu) + "</div>", unsafe_allow_html=True)
+
+    # Form input di atas, kalender menyusul di bawahnya
+    with st.container(border=True):
+        isian(data)
 
     utama, samping = st.columns([2.1, 1])
 
@@ -212,5 +217,3 @@ def dashboard(data):
                 st.write("Tidak ada deadline yang akan datang.")
             for t in dekat:
                 st.write(f"**{t.get('nama')}** · {t['tenggat']}")
-            st.button("＋ Tambah Tugas", type="primary", on_click=_ke_tugas,
-                      use_container_width=True)
