@@ -120,6 +120,9 @@ def greedy_shortest_duration(activities: list[Activity]) -> ScheduleResult:
             prev_acts = [sel for sel in accepted if sel.end <= act.start]
             last_before = max(prev_acts, key=lambda a: a.end) if prev_acts else None
             reason = explain_accept(act, last_before, criterion="durasi tersingkat")
+            if last_before is None and accepted:
+                reason = (f"Kegiatan '{act.name}' dipilih karena tidak bentrok dengan "
+                          "kegiatan yang sudah terpilih.")
             accepted.append(act)
             steps.append(Step(activity=act, decision="accepted", reason=reason))
         else:
@@ -165,7 +168,7 @@ def interval_partitioning(activities: list[Activity]) -> ScheduleResult:
     for act in sorted_acts:
         if room_heap and room_heap[0][0] <= act.start:
             _, room_id, _ = heapq.heappop(room_heap)
-            busy_info = [(r_id, last_act) for _, r_id, last_act in sorted(room_heap, key=lambda x: x[1])]
+            busy_info = [(r_id, last_act) for end, r_id, last_act in sorted(room_heap, key=lambda x: x[1]) if end > act.start]
             heapq.heappush(room_heap, (act.end, room_id, act))
             rooms[act.name] = room_id
             reason = explain_room_assignment(act, room_id, busy_info, is_graph_coloring=False)
@@ -173,7 +176,7 @@ def interval_partitioning(activities: list[Activity]) -> ScheduleResult:
         else:
             room_id = next_room_id
             next_room_id += 1
-            busy_info = [(r_id, last_act) for _, r_id, last_act in sorted(room_heap, key=lambda x: x[1])]
+            busy_info = [(r_id, last_act) for end, r_id, last_act in sorted(room_heap, key=lambda x: x[1]) if end > act.start]
             heapq.heappush(room_heap, (act.end, room_id, act))
             rooms[act.name] = room_id
             reason = explain_room_assignment(act, room_id, busy_info, is_graph_coloring=False)

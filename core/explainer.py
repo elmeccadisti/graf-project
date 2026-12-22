@@ -64,7 +64,7 @@ def explain_room_assignment(
     if not busy_rooms_info:
         return (
             f"Kegiatan '{activity.name}' ({start_str}-{end_str}) ditempatkan di {label} {room_number} "
-            f"karena merupakan kegiatan pertama yang dijadwalkan."
+            f"karena tidak ada kegiatan bentrok yang sudah ditempatkan."
         )
 
     conflicts_desc = ", ".join(
@@ -73,5 +73,5 @@ def explain_room_assignment(
     )
     return (
         f"Kegiatan '{activity.name}' ({start_str}-{end_str}) ditempatkan di {label} {room_number} "
-        f"(nomor terkecil yang bebas; bentrok dengan: {conflicts_desc})."
+        f"(tidak bentrok di {label} ini; {label} lain yang terpakai: {conflicts_desc})."
     )
