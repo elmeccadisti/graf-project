@@ -6,25 +6,10 @@ from uuid import uuid4
 import pandas as pd
 import streamlit as st
 
-from core.algorithms import (
-    greedy_earliest_finish,
-    greedy_earliest_start,
-    greedy_shortest_duration,
-    interval_partitioning,
-    welsh_powell_coloring,
-)
+from core.algorithms import pewarnaan_graf_greedy
 from core.models import Activity
 from ui.dashboard import BULAN, HARI, _maskot_banner
 from ui.jadwal_greedy import jadwal_tampil, susun
-
-
-ALGORITMA = {
-    "Greedy EFT": greedy_earliest_finish,
-    "Greedy EST": greedy_earliest_start,
-    "Greedy SDF": greedy_shortest_duration,
-    "Interval Partitioning": interval_partitioning,
-    "Welsh-Powell": welsh_powell_coloring,
-}
 
 
 def _simpan(data):
@@ -111,8 +96,7 @@ def _ditolak_pada_tanggal(data, tanggal):
         for item in tetap
     ]
 
-    nama_algo = st.session_state.get("algoritma_dashboard", "Greedy EFT")
-    hasil = ALGORITMA[nama_algo](daftar)
+    hasil = pewarnaan_graf_greedy(daftar)
 
     return {
         id_per_nama[a.name]
@@ -841,13 +825,7 @@ def _analisis_greedy(data):
             )
         )
 
-    nama_algoritma = st.selectbox(
-        "Pilih algoritma",
-        list(ALGORITMA),
-        key="algoritma_dashboard",
-    )
-
-    hasil = ALGORITMA[nama_algoritma](daftar)
+    hasil = pewarnaan_graf_greedy(daftar)
 
     col1, col2, col3 = st.columns(3)
     col1.metric("Total", len(daftar))
@@ -912,7 +890,7 @@ def render_dashboard(data):
     st.divider()
     _daftar_hari_ini(data)
 
-    with st.expander("Analisis Algoritma Greedy"):
+    with st.expander("Analisis Pewarnaan Graf Greedy"):
         _analisis_greedy(data)
 
 

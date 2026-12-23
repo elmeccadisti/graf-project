@@ -128,13 +128,9 @@ def _susun(teks):
     muat = [(i, k) for i, k in enumerate(kelas)
             if k["sks"] <= atur["maks_sks"] and k["durasi"] <= jendela]
     derajat = {i: sum(_konflik(k, lain) for j, lain in muat if j != i) for i, k in muat}
-    urutan = [
-        sorted(muat, key=lambda x: (-derajat[x[0]], -x[1]["sks"],
-                                    x[1]["mulai_minta"] + x[1]["durasi"], x[1]["nama"])),
-        sorted(muat, key=lambda x: (-x[1]["sks"], -derajat[x[0]], x[1]["nama"])),
-        sorted(muat, key=lambda x: (x[1]["mulai_minta"] + x[1]["durasi"],
-                                    x[1]["mulai_minta"], x[1]["nama"])),
-    ]
+    # Welsh-Powell: kelas dengan konflik terbanyak diproses lebih dulu.
+    urutan = sorted(muat, key=lambda x: (-derajat[x[0]], -x[1]["sks"],
+                                         x[1]["mulai_minta"] + x[1]["durasi"], x[1]["nama"]))
 
     terbaik = {}
     if atur["minimal"]:
@@ -144,18 +140,15 @@ def _susun(teks):
                 combinations(hari_aktif, jumlah),
                 key=lambda c: -sum(k["hari_minta"] in c for _, k in muat))
             for hari_boleh in pilihan:
-                for u in urutan:
-                    hasil = _greedy(u, list(hari_boleh), atur)
-                    if len(hasil) > len(terbaik):
-                        terbaik = hasil
-                    if len(terbaik) == len(muat):
-                        break
+                hasil = _greedy(urutan, list(hari_boleh), atur)
+                if len(hasil) > len(terbaik):
+                    terbaik = hasil
                 if len(terbaik) == len(muat):
                     break
             if len(terbaik) == len(muat):
                 break
     else:
-        terbaik = _greedy(urutan[0], hari_aktif, atur)
+        terbaik = _greedy(urutan, hari_aktif, atur)
 
     for i, k in enumerate(kelas):
         minta = f"{k['hari_minta']} {teks_jam(k['mulai_minta'])}"
