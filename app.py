@@ -1,4 +1,3 @@
-
 from datetime import date
 
 import streamlit as st
@@ -58,6 +57,22 @@ st.markdown(
         margin-bottom: 1rem;
     }
 
+    /* Jarak antara Hero Banner dan 4 kartu KPI */
+    .hero {
+        margin-bottom: 18px !important;
+        box-sizing: border-box !important;
+    }
+
+    .grid, .kpi-grid {
+        margin-top: 8px !important;
+        margin-bottom: 18px !important;
+        gap: 12px !important;
+    }
+
+    .kartu {
+        box-sizing: border-box !important;
+    }
+
     .panel-title {
         font-size: 1.15rem;
         font-weight: 800;
@@ -78,23 +93,54 @@ st.markdown(
         background: #FFFFFF;
     }
 
-    .stApp button[kind="primary"] {
-        background: linear-gradient(
-            135deg,
-            #6F62F6,
-            #8B7BFF
-        );
-        border: none;
-        border-radius: 12px;
+    /* Tombol AKTIF (primary), Simpan Form, dan Download */
+    .stApp button[kind="primary"],
+    .stApp button[data-testid="stBaseButton-primary"],
+    .stApp div[data-testid="stFormSubmitButton"] button,
+    .stApp .stDownloadButton > button {
+        background: linear-gradient(135deg, #6F62F6, #8B7BFF) !important;
+        border: 1.5px solid #6F62F6 !important;
+        border-radius: 12px !important;
+        color: #FFFFFF !important;
+        box-shadow: 0 5px 14px rgba(111, 98, 246, 0.25) !important;
+        transition: all 0.18s ease !important;
     }
 
-    .stApp button[kind="secondary"] {
-        border: 1px solid #E4E0F0;
-        border-radius: 12px;
+    .stApp button[kind="primary"] p,
+    .stApp button[data-testid="stBaseButton-primary"] p,
+    .stApp div[data-testid="stFormSubmitButton"] button p,
+    .stApp .stDownloadButton > button p {
+        color: #FFFFFF !important;
+        font-weight: 800 !important;
     }
 
-    div[data-testid="stFormSubmitButton"] button {
-        border-radius: 12px;
+    /* Tombol NON-AKTIF (secondary) */
+    .stApp button[kind="secondary"],
+    .stApp button[data-testid="stBaseButton-secondary"] {
+        background: #FFFFFF !important;
+        border: 1.5px solid #D6CEFF !important;
+        border-radius: 12px !important;
+        color: #5848C7 !important;
+        box-shadow: none !important;
+        transition: all 0.18s ease !important;
+    }
+
+    .stApp button[kind="secondary"] p,
+    .stApp button[data-testid="stBaseButton-secondary"] p {
+        color: #5848C7 !important;
+        font-weight: 700 !important;
+    }
+
+    .stApp button[kind="secondary"]:hover,
+    .stApp button[data-testid="stBaseButton-secondary"]:hover {
+        background: #F4F1FF !important;
+        border-color: #6F62F6 !important;
+    }
+
+    /* Garis pemisah lebih lembut */
+    hr {
+        border-color: #ECE7F8 !important;
+        margin: 14px 0 !important;
     }
 
     .tag-chip {
