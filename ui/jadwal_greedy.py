@@ -208,6 +208,15 @@ def jadwal_tampil(data, mahasiswa=None):
             "ditolak": k["hari"] is None,
             "tanda": {"❌ Ditolak": "❌ ", "↪ Dipindah": "↪ "}.get(status(k), ""),
         })
+    # Jadwal dari tab "Jadwal Kuliah" (tanpa data mahasiswa).
+    if not mahasiswa:
+        for j in data.get("jadwal", []):
+            tampil.append({
+                "mata_kuliah": j.get("mata_kuliah", "Mata Kuliah"),
+                "hari": j.get("hari"),
+                "mulai": j.get("jam_mulai", ""), "selesai": j.get("jam_selesai", ""),
+                "ruang": j.get("ruangan", ""), "ditolak": False, "tanda": "",
+            })
     return tampil
 
 

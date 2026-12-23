@@ -9,7 +9,7 @@ import streamlit as st
 from core.algorithms import pewarnaan_graf_greedy
 from core.models import Activity
 from ui.dashboard import BULAN, HARI, _maskot_banner
-from ui.jadwal_greedy import jadwal_tampil, susun
+from ui.jadwal_greedy import jadwal_tampil
 
 
 def _simpan(data):
@@ -664,14 +664,7 @@ def _ringkasan(data):
         for item in data["tugas"]
     )
 
-    try:
-        kelas = susun(data)["kelas"]
-        jumlah_mk = len({
-            item["nama"].casefold()
-            for item in kelas
-        })
-    except (KeyError, TypeError):
-        jumlah_mk = len(data["mata_kuliah"])
+    jumlah_mk = len(data["mata_kuliah"])
 
     jumlah_kegiatan = sum(
         item.get("status") == "Aktif"
