@@ -853,6 +853,265 @@ def render_dashboard(data):
         _analisis_greedy(data)
 
 
+def _form_edit_kegiatan(data, item):
+    with st.form(f"form_edit_kegiatan_{item['id']}", clear_on_submit=False):
+        st.caption(f"Mengedit kegiatan: **{item['nama']}**")
+
+        nama = st.text_input("Nama kegiatan", value=item.get("nama", ""))
+
+        col1, col2 = st.columns(2)
+        opsi_kat = ["Akademik", "Non-Akademik"]
+        kategori = col1.selectbox(
+            "Kategori",
+            opsi_kat,
+            index=opsi_kat.index(item["kategori"])
+            if item.get("kategori") in opsi_kat else 0,
+        )
+
+        opsi_jenis = ["Tetap", "Fleksibel"]
+        jenis = col2.selectbox(
+            "Jenis jadwal",
+            opsi_jenis,
+            index=opsi_jenis.index(item["jenis_waktu"])
+            if item.get("jenis_waktu") in opsi_jenis else 0,
+        )
+
+        col3, col4 = st.columns(2)
+        opsi_prio = ["Rendah", "Sedang", "Tinggi"]
+        prioritas = col3.selectbox(
+            "Prioritas",
+            opsi_prio,
+            index=opsi_prio.index(item["prioritas"])
+            if item.get("prioritas") in opsi_prio else 1,
+        )
+
+        tag = col4.text_input(
+            "Tag kegiatan",
+            value=item.get("tag", "Lainnya"),
+        ).strip() or "Lainnya"
+
+        col5, col6 = st.columns(2)
+        tanggal_mulai = col5.date_input(
+            "Tanggal mulai",
+            value=date.fromisoformat(item["tanggal_mulai"]),
+        )
+        tanggal_selesai = col6.date_input(
+            "Tanggal selesai",
+            value=date.fromisoformat(item["tanggal_selesai"]),
+        )
+
+        berulang = st.checkbox(
+            "Ulangi setiap minggu",
+            value=bool(item.get("berulang", False)),
+        )
+        hari = st.multiselect(
+            "Hari kegiatan",
+            HARI,
+            default=[h for h in item.get("hari", []) if h in HARI],
+            disabled=not berulang,
+        )
+
+        if jenis == "Tetap":
+            col7, col8 = st.columns(2)
+            jam_mulai = col7.time_input(
+                "Jam mulai",
+                value=_waktu(item["jam_mulai"])
+                if item.get("jam_mulai") else time(8, 0),
+            )
+            jam_selesai = col8.time_input(
+                "Jam selesai",
+                value=_waktu(item["jam_selesai"])
+                if item.get("jam_selesai") else time(9, 0),
+            )
+            durasi = int(item.get("durasi", 60))
+            jam_awal = None
+            jam_akhir = None
+        else:
+            col7, col8 = st.columns(2)
+            jam_awal = col7.time_input(
+                "Boleh mulai dari",
+                value=_waktu(item["jam_awal"])
+                if item.get("jam_awal") else time(7, 0),
+            )
+            jam_akhir = col8.time_input(
+                "Batas waktu selesai",
+                value=_waktu(item["jam_akhir"])
+                if item.get("jam_akhir") else time(21, 0),
+            )
+            durasi = st.number_input(
+                "Durasi (menit)",
+                min_value=15,
+                max_value=1440,
+                value=int(item.get("durasi", 60)),
+                step=15,
+            )
+            jam_mulai = None
+            jam_selesai = None
+
+        catatan = st.text_area(
+            "Catatan (opsional)",
+            value=item.get("catatan", ""),
+        )
+
+        b1, b2 = st.columns(2)
+        simpan = b1.form_submit_button(
+            "Simpan Perubahan",
+            type="primary",
+            use_container_width=True,
+        )
+        batal = b2.form_submit_button(
+            "Batal",
+            use_container_width=True,
+        )
+
+        if batal:
+            st.session_state["item_edit"] = None
+            st.rerun()
+
+        if not simpan:
+            return
+
+        nama = nama.strip()
+        if not nama:
+            st.error("Nama kegiatan wajib diisi.")
+            return
+
+        if tanggal_selesai < tanggal_mulai:
+            st.error("Tanggal selesai tidak boleh sebelum tanggal mulai.")
+            return
+
+        if berulang and not hari:
+            st.error("Pilih minimal satu hari kegiatan.")
+            return
+
+        if jenis == "Tetap" and jam_selesai <= jam_mulai:
+            st.error("Jam selesai harus setelah jam mulai.")
+            return
+
+        if jenis == "Fleksibel" and jam_akhir <= jam_awal:
+            st.error("Batas waktu harus setelah waktu mulai.")
+            return
+
+        if any(
+            other["id"] != item["id"]
+            and other.get("nama", "").casefold() == nama.casefold()
+            for other in data["activities"]
+        ):
+            st.error("Nama kegiatan sudah digunakan.")
+            return
+
+        item.update({
+            "nama": nama,
+            "kategori": kategori,
+            "jenis_waktu": jenis,
+            "prioritas": prioritas,
+            "tag": tag,
+            "tanggal_mulai": tanggal_mulai.isoformat(),
+            "tanggal_selesai": tanggal_selesai.isoformat(),
+            "berulang": berulang,
+            "hari": hari if berulang else [],
+            "durasi": int(durasi),
+            "jam_mulai": jam_mulai.strftime("%H:%M") if jam_mulai else None,
+            "jam_selesai": jam_selesai.strftime("%H:%M") if jam_selesai else None,
+            "jam_awal": jam_awal.strftime("%H:%M") if jam_awal else None,
+            "jam_akhir": jam_akhir.strftime("%H:%M") if jam_akhir else None,
+            "catatan": catatan.strip(),
+        })
+
+        _simpan(data)
+        st.session_state["item_edit"] = None
+        st.success("Kegiatan berhasil diperbarui.")
+        st.rerun()
+
+
+def _form_edit_tugas(data, item):
+    mata_kuliah = sorted({
+        mk.get("nama", "")
+        for mk in data["mata_kuliah"]
+        if mk.get("nama")
+    })
+    opsi_mk = ["Umum"] + mata_kuliah
+
+    with st.form(f"form_edit_tugas_{item['id']}", clear_on_submit=False):
+        st.caption(f"Mengedit tugas: **{item['nama']}**")
+
+        nama = st.text_input("Nama tugas", value=item.get("nama", ""))
+        mk = st.selectbox(
+            "Mata kuliah",
+            opsi_mk,
+            index=opsi_mk.index(item["mata_kuliah"])
+            if item.get("mata_kuliah") in opsi_mk else 0,
+        )
+
+        col1, col2 = st.columns(2)
+        tenggat = col1.date_input(
+            "Deadline",
+            value=date.fromisoformat(item["tenggat"]),
+        )
+        opsi_prio = ["Rendah", "Sedang", "Tinggi"]
+        prioritas = col2.selectbox(
+            "Prioritas",
+            opsi_prio,
+            index=opsi_prio.index(item["prioritas"])
+            if item.get("prioritas") in opsi_prio else 1,
+        )
+
+        opsi_status = ["Belum selesai", "Selesai"]
+        status = st.selectbox(
+            "Status",
+            opsi_status,
+            index=opsi_status.index(item["status"])
+            if item.get("status") in opsi_status else 0,
+        )
+
+        tag = st.text_input(
+            "Tag tugas",
+            value=item.get("tag", "Tugas"),
+        ).strip() or "Tugas"
+
+        catatan = st.text_area(
+            "Catatan (opsional)",
+            value=item.get("catatan", ""),
+        )
+
+        b1, b2 = st.columns(2)
+        simpan = b1.form_submit_button(
+            "Simpan Perubahan",
+            type="primary",
+            use_container_width=True,
+        )
+        batal = b2.form_submit_button(
+            "Batal",
+            use_container_width=True,
+        )
+
+        if batal:
+            st.session_state["item_edit"] = None
+            st.rerun()
+
+        if not simpan:
+            return
+
+        if not nama.strip():
+            st.error("Nama tugas wajib diisi.")
+            return
+
+        item.update({
+            "nama": nama.strip(),
+            "mata_kuliah": mk,
+            "tenggat": tenggat.isoformat(),
+            "prioritas": prioritas,
+            "status": status,
+            "tag": tag,
+            "catatan": catatan.strip(),
+        })
+
+        _simpan(data)
+        st.session_state["item_edit"] = None
+        st.success("Tugas berhasil diperbarui.")
+        st.rerun()
+
+
 def _daftar_berdasarkan_tag(data):
     st.markdown("#### Kegiatan & Tugas")
 
@@ -890,6 +1149,7 @@ def _daftar_berdasarkan_tag(data):
             "jenis": "Kegiatan",
             "detail": item.get("tanggal_mulai", ""),
             "status": item.get("status", "Aktif"),
+            "ref": item,
         })
 
     for item in data["tugas"]:
@@ -905,11 +1165,14 @@ def _daftar_berdasarkan_tag(data):
             "jenis": "Tugas",
             "detail": item.get("tenggat", ""),
             "status": item.get("status", "Belum selesai"),
+            "ref": item,
         })
 
     if not gabungan:
         st.info("Tidak ada item untuk tag yang dipilih.")
         return
+
+    sedang_edit = st.session_state.get("item_edit")
 
     for tag in filter_tag:
         item_tag = [
@@ -925,7 +1188,10 @@ def _daftar_berdasarkan_tag(data):
             expanded=True,
         ):
             for item in item_tag:
-                col1, col2 = st.columns([4, 1])
+                col1, col_done, col_edit, col_del = st.columns(
+                    [3.2, 0.7, 0.7, 0.7],
+                    vertical_alignment="center",
+                )
 
                 col1.markdown(f"**{item['nama']}**")
                 col1.caption(
@@ -934,19 +1200,58 @@ def _daftar_berdasarkan_tag(data):
 
                 if item["jenis"] == "Tugas":
                     if item["status"] != "Selesai":
-                        if col2.button(
+                        if col_done.button(
                             "✓",
                             key=f"selesai_{item['id']}",
                             help="Tandai selesai",
+                            use_container_width=True,
                         ):
-                            for tugas in data["tugas"]:
-                                if tugas["id"] == item["id"]:
-                                    tugas["status"] = "Selesai"
-
+                            item["ref"]["status"] = "Selesai"
                             _simpan(data)
                             st.rerun()
                     else:
-                        col2.write("✅")
+                        col_done.write("✅")
+
+                if col_edit.button(
+                    "✏️",
+                    key=f"edit_{item['jenis']}_{item['id']}",
+                    help="Edit",
+                    use_container_width=True,
+                ):
+                    target = (item["jenis"], item["id"])
+                    st.session_state["item_edit"] = (
+                        None if sedang_edit == target else target
+                    )
+                    st.rerun()
+
+                if col_del.button(
+                    "🗑️",
+                    key=f"hapus_{item['jenis']}_{item['id']}",
+                    help="Hapus",
+                    use_container_width=True,
+                ):
+                    if item["jenis"] == "Kegiatan":
+                        data["activities"] = [
+                            a for a in data["activities"]
+                            if a["id"] != item["id"]
+                        ]
+                    else:
+                        data["tugas"] = [
+                            t for t in data["tugas"]
+                            if t["id"] != item["id"]
+                        ]
+
+                    if sedang_edit == (item["jenis"], item["id"]):
+                        st.session_state["item_edit"] = None
+
+                    _simpan(data)
+                    st.rerun()
+
+                if sedang_edit == (item["jenis"], item["id"]):
+                    if item["jenis"] == "Kegiatan":
+                        _form_edit_kegiatan(data, item["ref"])
+                    else:
+                        _form_edit_tugas(data, item["ref"])
 
                 st.divider()
 
