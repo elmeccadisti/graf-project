@@ -86,6 +86,41 @@ def _tanggal_item(item):
     return [date.fromisoformat(item["tanggal_mulai"])]
 
 
+def _ditolak_pada_tanggal(data, tanggal):
+    """Menentukan id kegiatan tetap yang ditolak algoritma pada suatu tanggal."""
+    tetap = [
+        item for item in data["activities"]
+        if item.get("status") == "Aktif"
+        and item.get("jenis_waktu") == "Tetap"
+        and tanggal in _tanggal_item(item)
+    ]
+
+    if not tetap:
+        return set()
+
+    id_per_nama = {item["nama"]: item["id"] for item in tetap}
+    daftar = [
+        Activity(
+            name=item["nama"],
+            start=_menit(_waktu(item["jam_mulai"])),
+            end=_menit(_waktu(item["jam_selesai"])),
+            weight={"Rendah": 1, "Sedang": 2, "Tinggi": 3}.get(
+                item.get("prioritas", "Sedang"), 2
+            ),
+        )
+        for item in tetap
+    ]
+
+    nama_algo = st.session_state.get("algoritma_dashboard", "Greedy EFT")
+    hasil = ALGORITMA[nama_algo](daftar)
+
+    return {
+        id_per_nama[a.name]
+        for a in hasil.rejected
+        if a.name in id_per_nama
+    }
+
+
 def _form_kegiatan(data):
     with st.form("form_kegiatan_terpadu", clear_on_submit=True):
         nama = st.text_input(
@@ -479,10 +514,7 @@ def _kalender_terpadu(data):
         use_container_width=True,
     )
 
-    header = "".join(
-        f"<th>{hari[:3]}</th>" for hari in HARI
-    )
-
+    header = "".join(f"<th>{hari[:3]}</th>" for hari in HARI)
     html = f"<tr>{header}</tr>"
 
     jadwal_kuliah = jadwal_tampil(data)
@@ -497,62 +529,78 @@ def _kalender_terpadu(data):
                 continue
 
             konten = f"<b>{tanggal.day}</b>"
+            ditolak_ids = _ditolak_pada_tanggal(data, tanggal)
+            chip_hari = []
 
             for jadwal in jadwal_kuliah:
                 if jadwal.get("hari") != HARI[tanggal.weekday()]:
                     continue
 
-                warna = "pink" if jadwal.get("ditolak") else "ungu"
+                mulai = str(jadwal.get("mulai", ""))
+                selesai = str(jadwal.get("selesai", ""))
+                rentang = f"{mulai}-{selesai}" if selesai else mulai
+                warna = "merah" if jadwal.get("ditolak") else "ungu"
+                ikon = "✖ " if jadwal.get("ditolak") else ""
 
-                konten += (
+                chip_hari.append((
+                    mulai,
                     f'<div class="chip {warna}">'
-                    f'{escape(str(jadwal.get("mulai", "")))} '
+                    f'{ikon}{escape(rentang)} '
                     f'{escape(str(jadwal.get("mata_kuliah", "")))}'
-                    "</div>"
-                )
+                    "</div>",
+                ))
 
             for item in data["activities"]:
                 if item.get("status") != "Aktif":
                     continue
-
                 if item.get("jenis_waktu") != "Tetap":
                     continue
-
                 if tanggal not in _tanggal_item(item):
                     continue
 
-                konten += (
-                    '<div class="chip ungu">'
-                    f'{escape(item.get("jam_mulai", ""))} '
+                mulai = item.get("jam_mulai", "")
+                selesai = item.get("jam_selesai", "")
+                rentang = f"{mulai}-{selesai}" if selesai else mulai
+                is_ditolak = item["id"] in ditolak_ids
+                warna = "merah" if is_ditolak else "ungu"
+                ikon = "✖ " if is_ditolak else ""
+
+                chip_hari.append((
+                    mulai,
+                    f'<div class="chip {warna}">'
+                    f'{ikon}{escape(rentang)} '
                     f'{escape(item.get("nama", ""))}'
-                    "</div>"
-                )
+                    "</div>",
+                ))
 
             for item in jadwal_fleksibel:
                 if item.get("tanggal") != tanggal:
                     continue
 
-                jam = (
+                mulai = (
                     f"{item['mulai'] // 60:02d}:"
                     f"{item['mulai'] % 60:02d}"
                 )
-
-                konten += (
-                    '<div class="chip ungu">'
-                    f'{jam} {escape(item["nama"])}'
-                    "</div>"
+                selesai = (
+                    f"{item['selesai'] // 60:02d}:"
+                    f"{item['selesai'] % 60:02d}"
                 )
+
+                chip_hari.append((
+                    mulai,
+                    '<div class="chip ungu">'
+                    f'{mulai}-{selesai} {escape(item["nama"])}'
+                    "</div>",
+                ))
+
+            for _, chip_html in sorted(chip_hari, key=lambda x: x[0]):
+                konten += chip_html
 
             for tugas in data["tugas"]:
                 if tugas.get("tenggat") != tanggal.isoformat():
                     continue
 
-                ikon = (
-                    "✅"
-                    if tugas.get("status") == "Selesai"
-                    else "📝"
-                )
-
+                ikon = "✅" if tugas.get("status") == "Selesai" else "📝"
                 konten += (
                     '<div class="chip pink">'
                     f'{ikon} {escape(tugas.get("nama", "Tugas"))}'
@@ -587,7 +635,7 @@ def _kalender_terpadu(data):
         }
         .kal-terpadu td {
             height:75px;
-            font-size:.78rem;
+            font-size:.76rem;
             overflow-wrap:anywhere;
         }
         .kal-terpadu .luar {
@@ -607,10 +655,12 @@ def _kalender_terpadu(data):
             border-radius:5px;
             padding:2px 4px;
             margin-top:3px;
-            font-size:.68rem;
+            font-size:.67rem;
+            line-height:1.25;
         }
-        .kal-terpadu .ungu {background:#EDE9FF;}
-        .kal-terpadu .pink {background:#FFE8F1;}
+        .kal-terpadu .ungu {background:#EDE9FF; color:#29233F;}
+        .kal-terpadu .merah {background:#FFE2E2; color:#9B2C2C; border-left:3px solid #E05252;}
+        .kal-terpadu .pink {background:#FFE8F1; color:#7A284A;}
         </style>
         """,
         unsafe_allow_html=True,
@@ -622,7 +672,7 @@ def _kalender_terpadu(data):
     )
 
     st.caption(
-        "Ungu: jadwal kuliah/kegiatan · Pink: deadline tugas"
+        "Ungu: diterima · Merah: ditolak (bentrok) · Pink: deadline tugas"
     )
 
 
@@ -679,6 +729,7 @@ def _ringkasan(data):
 def _daftar_hari_ini(data):
     hari_ini = date.today()
     nama_hari = HARI[hari_ini.weekday()]
+    ditolak_ids = _ditolak_pada_tanggal(data, hari_ini)
 
     st.markdown("#### Agenda Hari Ini")
 
@@ -686,10 +737,14 @@ def _daftar_hari_ini(data):
 
     for jadwal in jadwal_tampil(data):
         if jadwal.get("hari") == nama_hari:
+            mulai = jadwal.get("mulai", "")
+            selesai = jadwal.get("selesai", "")
             agenda.append((
-                jadwal.get("mulai", ""),
+                mulai,
+                selesai,
                 jadwal.get("mata_kuliah", ""),
                 "Kuliah",
+                bool(jadwal.get("ditolak")),
             ))
 
     for item in data["activities"]:
@@ -700,34 +755,44 @@ def _daftar_hari_ini(data):
         ):
             agenda.append((
                 item.get("jam_mulai", ""),
+                item.get("jam_selesai", ""),
                 item.get("nama", ""),
                 item.get("tag", "Kegiatan"),
+                item["id"] in ditolak_ids,
             ))
 
     for item in _jadwalkan_fleksibel(data):
         if item.get("tanggal") == hari_ini and item.get("mulai") is not None:
-            jam = (
-                f"{item['mulai'] // 60:02d}:"
-                f"{item['mulai'] % 60:02d}"
-            )
-            agenda.append((jam, item["nama"], "Fleksibel"))
+            mulai = f"{item['mulai'] // 60:02d}:{item['mulai'] % 60:02d}"
+            selesai = f"{item['selesai'] // 60:02d}:{item['selesai'] % 60:02d}"
+            agenda.append((mulai, selesai, item["nama"], "Fleksibel", False))
 
     if not agenda:
         st.info("Belum ada agenda hari ini.")
         return
 
-    for jam, nama, jenis in sorted(agenda):
+    for mulai, selesai, nama, jenis, is_ditolak in sorted(agenda):
+        rentang = f"{mulai}-{selesai}" if selesai else mulai
+        bg = "#FFF1F1" if is_ditolak else "#F8F7FC"
+        border = "#E05252" if is_ditolak else "#8B7BFF"
+        status_teks = " · ❌ Ditolak (bentrok)" if is_ditolak else ""
+        warna_status = "color:#9B2C2C;" if is_ditolak else "color:#625C76;"
+        gaya_judul = (
+            "text-decoration:line-through; color:#9B2C2C;"
+            if is_ditolak else ""
+        )
+
         st.markdown(
             f"""
             <div style="
-                padding:10px;
+                padding:10px 12px;
                 border-radius:10px;
-                background:#F8F7FC;
+                background:{bg};
                 margin-bottom:6px;
-                border-left:3px solid #8B7BFF;
+                border-left:4px solid {border};
             ">
-                <b>{escape(str(jam))}</b> · {escape(str(nama))}
-                <br><small>{escape(str(jenis))}</small>
+                <span style="{gaya_judul}"><b>{escape(str(rentang))}</b> · {escape(str(nama))}</span>
+                <br><small style="{warna_status}">{escape(str(jenis))}{status_teks}</small>
             </div>
             """,
             unsafe_allow_html=True,
