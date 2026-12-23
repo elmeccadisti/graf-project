@@ -1175,7 +1175,7 @@ def _daftar_berdasarkan_tag(data):
     gabungan = []
 
     for item in data["activities"]:
-        if item.get("status") != "Aktif":
+        if item.get("status") not in ("Aktif", "Selesai"):
             continue
 
         tag = item.get("tag", "Lainnya")
@@ -1239,19 +1239,18 @@ def _daftar_berdasarkan_tag(data):
                     f"{item['jenis']} · {item['detail']} · {item['status']}"
                 )
 
-                if item["jenis"] == "Tugas":
-                    if item["status"] != "Selesai":
-                        if col_done.button(
-                            "✓",
-                            key=f"selesai_{item['id']}",
-                            help="Tandai selesai",
-                            use_container_width=True,
-                        ):
-                            item["ref"]["status"] = "Selesai"
-                            _simpan(data)
-                            st.rerun()
-                    else:
-                        col_done.write("✅")
+                if item["status"] != "Selesai":
+                    if col_done.button(
+                        "✓",
+                        key=f"selesai_{item['jenis']}_{item['id']}",
+                        help="Tandai selesai",
+                        use_container_width=True,
+                    ):
+                        item["ref"]["status"] = "Selesai"
+                        _simpan(data)
+                        st.rerun()
+                else:
+                    col_done.write("✅")
 
                 if col_edit.button(
                     "✏️",
