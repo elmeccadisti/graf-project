@@ -1,4 +1,3 @@
-
 import calendar
 from datetime import date, datetime, time, timedelta
 from html import escape
@@ -450,7 +449,10 @@ def _kalender_terpadu(data):
         (hari_ini.year, hari_ini.month),
     )
 
-    col1, col2, col3 = st.columns([5, 1, 1])
+    col1, col2, col3 = st.columns(
+        [6.5, 0.55, 0.55],
+        vertical_alignment="center",
+    )
 
     col1.subheader(f"Kalender · {BULAN[bulan - 1]} {tahun}")
 
@@ -466,6 +468,7 @@ def _kalender_terpadu(data):
         key="bulan_sebelumnya",
         on_click=geser,
         args=(-1,),
+        use_container_width=True,
     )
 
     col3.button(
@@ -473,6 +476,7 @@ def _kalender_terpadu(data):
         key="bulan_selanjutnya",
         on_click=geser,
         args=(1,),
+        use_container_width=True,
     )
 
     header = "".join(
@@ -660,6 +664,7 @@ def _ringkasan(data):
                     padding:15px;
                     border-radius:14px;
                     min-height:90px;
+                    color:#29405F;
                 ">
                     <div style="font-size:1.7rem;font-weight:800">
                         {jumlah}
@@ -825,7 +830,7 @@ def render_dashboard(data):
 
     st.markdown(
         f"""
-        <div class="hero">
+        <div class="hero" style="margin-bottom: 18px;">
             <div>
                 <div class="judul">DASHBOARD<br>SCHEDULIFY</div>
                 <p>Atur kuliah, tugas, dan kegiatan harianmu.</p>
@@ -952,28 +957,29 @@ def render_activity_manager(data):
     st.markdown("### Kelola Aktivitas")
     st.caption("Tambahkan dan atur kegiatan serta tugasmu.")
 
+    panel = st.session_state.get("panel_tambah")
+
     if st.button(
         "＋ Tambah Kegiatan",
-        type="primary",
+        type="primary" if panel == "kegiatan" else "secondary",
         use_container_width=True,
         key="tombol_tambah_kegiatan",
     ):
         st.session_state["panel_tambah"] = (
-            None
-            if st.session_state.get("panel_tambah") == "kegiatan"
-            else "kegiatan"
+            None if panel == "kegiatan" else "kegiatan"
         )
+        st.rerun()
 
     if st.button(
         "＋ Tambah Tugas",
+        type="primary" if panel == "tugas" else "secondary",
         use_container_width=True,
         key="tombol_tambah_tugas",
     ):
         st.session_state["panel_tambah"] = (
-            None
-            if st.session_state.get("panel_tambah") == "tugas"
-            else "tugas"
+            None if panel == "tugas" else "tugas"
         )
+        st.rerun()
 
     panel = st.session_state.get("panel_tambah")
 
