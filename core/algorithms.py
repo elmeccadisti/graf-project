@@ -207,6 +207,37 @@ def build_conflict_graph(activities: list[Activity]) -> dict[str, set[str]]:
     return adj
 
 
+def pewarnaan_graf_greedy(activities: list[Activity]) -> ScheduleResult:
+    """
+    Pewarnaan graf greedy dengan satu warna ("Diterima").
+    Simpul = kegiatan, sisi = bentrok. Simpul diproses menurut prioritas, lalu
+    jam selesai. Simpul diterima jika tidak ada tetangga yang sudah diterima.
+    """
+    validated = _validate_activities(activities)
+    graf = build_conflict_graph(validated)
+    diterima: dict[str, Activity] = {}
+    rejected: list[Activity] = []
+    steps: list[Step] = []
+
+    for act in sorted(validated, key=lambda a: (-a.weight, a.end, a.start, a.name)):
+        bentrok = sorted(graf[act.name] & diterima.keys())
+        if bentrok:
+            rejected.append(act)
+            alasan = f"'{act.name}' ditolak karena bentrok dengan '{bentrok[0]}'."
+            steps.append(Step(activity=act, decision="rejected", reason=alasan))
+        else:
+            diterima[act.name] = act
+            alasan = f"'{act.name}' diterima karena tidak bentrok dengan kegiatan yang sudah diterima."
+            steps.append(Step(activity=act, decision="accepted", reason=alasan))
+
+    return ScheduleResult(
+        algorithm="Pewarnaan Graf Greedy",
+        accepted=sorted(diterima.values(), key=lambda a: (a.start, a.end, a.name)),
+        rejected=rejected,
+        steps=steps,
+    )
+
+
 def welsh_powell_coloring(activities: list[Activity]) -> ScheduleResult:
     """
     Algoritma Pewarnaan Graf Greedy (Welsh-Powell) sesuai materi Aplikasi Teori Graf:
