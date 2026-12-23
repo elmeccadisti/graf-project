@@ -540,12 +540,11 @@ def _kalender_terpadu(data):
                 selesai = str(jadwal.get("selesai", ""))
                 rentang = f"{mulai}-{selesai}" if selesai else mulai
                 warna = "merah" if jadwal.get("ditolak") else "ungu"
-                ikon = "✖ " if jadwal.get("ditolak") else ""
 
                 chip_hari.append((
                     mulai,
                     f'<div class="chip {warna}">'
-                    f'{ikon}{escape(rentang)} '
+                    f'{escape(rentang)} '
                     f'{escape(str(jadwal.get("mata_kuliah", "")))}'
                     "</div>",
                 ))
@@ -563,12 +562,11 @@ def _kalender_terpadu(data):
                 rentang = f"{mulai}-{selesai}" if selesai else mulai
                 is_ditolak = item["id"] in ditolak_ids
                 warna = "merah" if is_ditolak else "ungu"
-                ikon = "✖ " if is_ditolak else ""
 
                 chip_hari.append((
                     mulai,
                     f'<div class="chip {warna}">'
-                    f'{ikon}{escape(rentang)} '
+                    f'{escape(rentang)} '
                     f'{escape(item.get("nama", ""))}'
                     "</div>",
                 ))
@@ -775,7 +773,7 @@ def _daftar_hari_ini(data):
         rentang = f"{mulai}-{selesai}" if selesai else mulai
         bg = "#FFF1F1" if is_ditolak else "#F8F7FC"
         border = "#E05252" if is_ditolak else "#8B7BFF"
-        status_teks = " · ❌ Ditolak (bentrok)" if is_ditolak else ""
+        status_teks = " · Ditolak (bentrok)" if is_ditolak else ""
         warna_status = "color:#9B2C2C;" if is_ditolak else "color:#625C76;"
         gaya_judul = (
             "text-decoration:line-through; color:#9B2C2C;"
